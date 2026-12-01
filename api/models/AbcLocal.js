@@ -249,6 +249,7 @@ export default class AbcLocal {
       id: this.id,
       tipo_local: this.constructor.TIPO, // nome fixo da subclasse (o minificador pode trocar .name)
       nome: this.nome,
+      descricao: this.descricao,
       cidade: this.cidade,
       categoria: this.categoria?.nome ?? null,
       estado: this.estado,

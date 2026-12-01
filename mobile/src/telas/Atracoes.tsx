@@ -1,12 +1,15 @@
-// Lista de atrações do equipamento (visão do administrador) e remoção (UC-041).
+// Atrações do equipamento (visão do administrador) e remoção (UC-041), no
+// layout de "Gerenciar Local" do protótipo de IHC.
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { api, Atracao, PerfilLocal } from '../api';
-import { Botao, Carregando, Cartao, Confirmacao, estilos, MensagemErro, SeloEstado, Tela } from '../componentes';
+import { Botao, Carregando, Cartao, Confirmacao, MensagemErro, SeloEstado, Tela } from '../componentes';
 import { useApp } from '../navegacao';
+import { espaco, tipo, useTema } from '../tema';
 
 export default function Atracoes({ equipamento }: { equipamento: PerfilLocal }) {
   const { sessao, ir, rota } = useApp();
+  const { cores } = useTema();
   const [atracoes, setAtracoes] = useState<Atracao[] | null>(null);
   const [erro, setErro] = useState<unknown>(null);
   const [remover, setRemover] = useState<Atracao | null>(null);
@@ -37,23 +40,30 @@ export default function Atracoes({ equipamento }: { equipamento: PerfilLocal }) 
   }
 
   return (
-    <Tela titulo={`Atrações · ${equipamento.nome}`}>
-      <Botao texto="Cadastrar atração" onPress={() => ir({ nome: 'formAtracao', equipamento })} />
+    <Tela eyebrow="DASHBOARD DE GESTÃO" titulo={equipamento.nome} subtitulo="Gerencie as atrações do seu espaço cultural.">
+      <View style={{ flexDirection: 'row', gap: espaco.base, flexWrap: 'wrap' }}>
+        {equipamento.estado === 'PUBLICADO' && (
+          <Botao texto="Ver público" icone="visibility" tipo="contorno" onPress={() => ir({ nome: 'perfil', localId: equipamento.id })} />
+        )}
+        <Botao texto="Nova atração" icone="add" tipo="pilula" onPress={() => ir({ nome: 'formAtracao', equipamento })} />
+      </View>
       <MensagemErro erro={erro} />
       {!atracoes && !erro && <Carregando />}
-      {atracoes?.length === 0 && <Text style={estilos.texto}>Nenhuma atração cadastrada.</Text>}
+      {atracoes?.length === 0 && <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant }]}>Nenhuma atração cadastrada.</Text>}
       {atracoes?.map((a) => (
         <Cartao key={a.id}>
-          <Text style={estilos.subtitulo}>{a.titulo}</Text>
-          <SeloEstado estado={a.estado} />
-          <Text style={estilos.texto}>{a.descricao}</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: espaco.base }}>
+            <Text style={[tipo.labelMd, { color: cores.onSurface, fontSize: 16, flex: 1 }]}>{a.titulo}</Text>
+            <SeloEstado estado={a.estado} />
+          </View>
+          <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant }]}>{a.descricao}</Text>
           {a.estado === 'PENDENTE' && a.pendencias?.length ? (
-            <Text style={estilos.texto}>Falta para publicar: {a.pendencias.join(', ')}.</Text>
+            <Text style={[tipo.caption, { color: cores.aviso }]}>Falta para publicar: {a.pendencias.join(', ')}.</Text>
           ) : null}
           {a.estado !== 'INATIVO' && (
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-              <Botao texto="Editar" tipo="secundario" onPress={() => ir({ nome: 'formAtracao', equipamento, atracao: a })} />
-              <Botao texto="Remover" tipo="perigo" onPress={() => setRemover(a)} />
+            <View style={{ flexDirection: 'row', gap: espaco.base, marginTop: 4 }}>
+              <Botao texto="Editar" icone="edit" tipo="contorno" onPress={() => ir({ nome: 'formAtracao', equipamento, atracao: a })} />
+              <Botao texto="Remover" icone="delete-outline" tipo="texto" onPress={() => setRemover(a)} />
             </View>
           )}
         </Cartao>

@@ -1,9 +1,13 @@
-// Painel do administrador: mostra os locais no escopo do perfil (RN-066, RN-067).
+// Painel do administrador no layout do "Painel do Gestor" do protótipo de IHC:
+// saudação, botão em pílula e cartões por local. Mostra os locais no escopo do
+// perfil (RN-066, RN-067); a plataforma também publica, desativa e reativa (ST03).
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { api, PerfilLocal } from '../api';
-import { Botao, Carregando, Cartao, Confirmacao, estilos, MensagemErro, SeloEstado, Tela } from '../componentes';
+import { Botao, Carregando, Cartao, Confirmacao, Icone, MensagemErro, SeloEstado, Tela } from '../componentes';
 import { useApp } from '../navegacao';
+import { espaco, fonte, raio, tipo, useTema } from '../tema';
+import { iconeCategoria } from '../visual';
 
 const nomesPerfil = {
   AdministradorPlataforma: 'Administrador da plataforma',
@@ -14,7 +18,8 @@ const nomesPerfil = {
 type AcaoEstado = 'publicar' | 'desativar' | 'reativar';
 
 export default function Painel() {
-  const { sessao, ir, sair, rota } = useApp();
+  const { sessao, ir, rota } = useApp();
+  const { cores } = useTema();
   const [locais, setLocais] = useState<PerfilLocal[] | null>(null);
   const [erro, setErro] = useState<unknown>(null);
   const [pedido, setPedido] = useState<{ local: PerfilLocal; acao: AcaoEstado } | null>(null);
@@ -34,16 +39,9 @@ export default function Painel() {
 
   if (!sessao) return null;
   const perfil = sessao.administrador.perfil;
+  const publicados = locais?.filter((l) => l.estado === 'PUBLICADO').length ?? 0;
+  const pendentes = locais?.filter((l) => l.estado === 'PENDENTE').length ?? 0;
 
-  async function sairDaConta() {
-    try {
-      await api.logout(sessao!.token);
-    } finally {
-      sair();
-    }
-  }
-
-  // ST03: publicar, desativar e reativar (administrador da plataforma).
   async function mudarEstado() {
     if (!pedido) return;
     setErro(null);
@@ -59,54 +57,82 @@ export default function Painel() {
 
   return (
     <Tela
-      titulo={`Olá, ${sessao.administrador.nome}`}
-      acao={
-        <Pressable onPress={sairDaConta} accessibilityRole="button">
-          <Text style={{ color: '#F7F1E8', fontSize: 15 }}>Sair</Text>
-        </Pressable>
-      }
+      titulo="Painel do Gestor"
+      subtitulo={`Bem-vindo de volta, ${sessao.administrador.nome}!\n${nomesPerfil[perfil]}.`}
     >
-      <Text style={estilos.texto}>{nomesPerfil[perfil]}</Text>
       {perfil === 'AdministradorPlataforma' && (
-        <Botao texto="Cadastrar equipamento cultural" onPress={() => ir({ nome: 'formEquipamento' })} />
+        <Botao texto="Novo equipamento cultural" icone="add-business" tipo="pilula" onPress={() => ir({ nome: 'formEquipamento' })} />
       )}
+
+      {locais && (
+        <View style={{ flexDirection: 'row', gap: espaco.sm }}>
+          {[
+            { rotulo: 'PUBLICADOS', valor: publicados, icone: 'visibility' as const },
+            { rotulo: 'PENDENTES', valor: pendentes, icone: 'pending-actions' as const },
+          ].map((m) => (
+            <Cartao key={m.rotulo} estilo={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={[tipo.caption, { color: cores.onSurfaceVariant, fontFamily: fonte.negrito, letterSpacing: 1 }]}>{m.rotulo}</Text>
+                <Icone nome={m.icone} cor={cores.primary} />
+              </View>
+              <Text style={[tipo.displayLg, { color: cores.onSurface }]}>{m.valor}</Text>
+            </Cartao>
+          ))}
+        </View>
+      )}
+
       <MensagemErro erro={erro} />
       {!locais && !erro && <Carregando />}
 
       {locais?.map((local) => (
-        <Cartao key={local.id}>
-          <Text style={estilos.subtitulo}>{local.nome}</Text>
-          <Text style={estilos.texto}>
-            {local.categoria} · {local.cidade}
-          </Text>
-          <SeloEstado estado={local.estado} />
-          {local.pendencias && local.pendencias.length > 0 && local.estado === 'PENDENTE' && (
-            <Text style={estilos.texto}>Falta para publicar: {local.pendencias.join(', ')}.</Text>
-          )}
+        <Cartao key={local.id} estilo={{ padding: 0, overflow: 'hidden', gap: 0 }}>
+          <View style={{ flexDirection: 'row', gap: espaco.sm, padding: espaco.margem }}>
+            {local.imagens[0] ? (
+              <Image source={{ uri: local.imagens[0].url }} style={{ width: 72, height: 72, borderRadius: raio.xl }} accessibilityLabel={`Foto de ${local.nome}`} />
+            ) : (
+              <View style={{ width: 72, height: 72, borderRadius: raio.xl, backgroundColor: cores.secondaryFixed, alignItems: 'center', justifyContent: 'center' }}>
+                <Icone nome={iconeCategoria(local.categoria)} cor={cores.primary} />
+              </View>
+            )}
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={[tipo.labelMd, { color: cores.onSurface, fontSize: 16 }]}>{local.nome}</Text>
+              <Text style={[tipo.caption, { color: cores.onSurfaceVariant }]}>
+                {local.categoria} · {local.cidade}
+              </Text>
+              <SeloEstado estado={local.estado} />
+            </View>
+          </View>
+          {local.estado === 'PENDENTE' && local.pendencias?.length ? (
+            <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant, paddingHorizontal: espaco.margem }]}>
+              Falta para publicar: {local.pendencias.join(', ')}.
+            </Text>
+          ) : null}
 
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.base, padding: espaco.margem, paddingTop: espaco.sm }}>
             {perfil === 'AdministradorEquipamento' && (
-              <Botao texto="Gerenciar atrações" onPress={() => ir({ nome: 'atracoes', equipamento: local })} />
+              <Botao texto="Gerenciar atrações" icone="storefront" tipo="pilula" onPress={() => ir({ nome: 'atracoes', equipamento: local })} />
             )}
             {perfil === 'AdministradorEstabelecimento' && (
-              <Botao texto="Gerenciar ofertas" onPress={() => ir({ nome: 'ofertas', estabelecimento: local })} />
+              <Botao texto="Gerenciar ofertas" icone="sell" tipo="pilula" onPress={() => ir({ nome: 'ofertas', estabelecimento: local })} />
+            )}
+            {local.estado === 'PUBLICADO' && (
+              <Botao texto="Ver público" icone="visibility" tipo="contorno" onPress={() => ir({ nome: 'perfil', localId: local.id })} />
             )}
             {perfil === 'AdministradorPlataforma' && (
               <>
-                {local.estado !== 'INATIVO' && (
-                  <Botao texto="Publicar" tipo="secundario" onPress={() => setPedido({ local, acao: 'publicar' })} />
-                )}
                 {local.estado === 'INATIVO' ? (
                   <>
-                    <Botao texto="Reativar" tipo="secundario" onPress={() => setPedido({ local, acao: 'reativar' })} />
-                    <Botao
-                      texto="Publicar (bloqueado)"
-                      tipo="secundario"
-                      onPress={() => setPedido({ local, acao: 'publicar' })}
-                    />
+                    <Botao texto="Reativar" icone="restart-alt" tipo="contorno" onPress={() => setPedido({ local, acao: 'reativar' })} />
+                    {/* Mantido para demonstrar a transição inválida INATIVO → PUBLICADO do ST03 */}
+                    <Botao texto="Publicar (bloqueado)" icone="block" tipo="contorno" onPress={() => setPedido({ local, acao: 'publicar' })} />
                   </>
                 ) : (
-                  <Botao texto="Desativar" tipo="perigo" onPress={() => setPedido({ local, acao: 'desativar' })} />
+                  <>
+                    {local.estado === 'PENDENTE' && (
+                      <Botao texto="Publicar" icone="publish" tipo="contorno" onPress={() => setPedido({ local, acao: 'publicar' })} />
+                    )}
+                    <Botao texto="Desativar" icone="block" tipo="contorno" onPress={() => setPedido({ local, acao: 'desativar' })} />
+                  </>
                 )}
               </>
             )}

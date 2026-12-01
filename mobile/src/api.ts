@@ -29,6 +29,7 @@ export interface LocalResumo {
   id: number;
   tipo_local: 'EquipamentoCultural' | 'EstabelecimentoGastronomico' | 'Evento';
   nome: string;
+  descricao: string;
   cidade: string;
   categoria: string | null;
   estado: Estado;
@@ -146,6 +147,7 @@ async function request<T>(path: string, options: { method?: string; token?: stri
 
 export const api = {
   categorias: () => request<Categoria[]>('/api/v1/categorias'),
+  destaques: () => request<LocalResumo[]>('/api/v1/destaques'),
   buscar: (termo: string, categorias: string[]) => {
     const params = new URLSearchParams();
     if (termo.trim()) params.set('termo', termo.trim());

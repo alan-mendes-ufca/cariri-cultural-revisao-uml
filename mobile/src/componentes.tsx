@@ -1,7 +1,12 @@
-import { ReactNode } from 'react';
+// Componentes visuais no padrão do protótipo de IHC (g6): cabeçalho branco com
+// a marca em vermelho, alternância de tema, barra de navegação inferior,
+// chips em pílula, campos preenchidos e cartões com sombra leve.
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { ComponentProps, ReactNode, useMemo } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,134 +14,426 @@ import {
   TextInput,
   TextInputProps,
   View,
+  ViewStyle,
 } from 'react-native';
 import { ApiError, Estado } from './api';
-import { useApp } from './navegacao';
+import { Rota, useApp } from './navegacao';
+import { Cores, espaco, fonte, raio, tipo, useTema } from './tema';
 
-export const cores = {
-  fundo: '#F7F1E8',
-  papel: '#FFFDF9',
-  tinta: '#2B1D14',
-  suave: '#6B5646',
-  linha: '#E3D5C1',
-  terracota: '#A8461F',
-  verde: '#2F6B5E',
-  ambar: '#B7791F',
-  cinza: '#7A7069',
-  erroFundo: '#FBE3DA',
-};
+export type NomeIcone = ComponentProps<typeof MaterialIcons>['name'];
 
-export function Tela({ titulo, children, acao }: { titulo: string; children: ReactNode; acao?: ReactNode }) {
-  const { podeVoltar, voltar } = useApp();
+export function Icone({ nome, tamanho = 22, cor }: { nome: NomeIcone; tamanho?: number; cor?: string }) {
+  const { cores } = useTema();
+  return <MaterialIcons name={nome} size={tamanho} color={cor ?? cores.onSurface} />;
+}
+
+export function useEstilos() {
+  const { cores } = useTema();
+  return useMemo(() => criarEstilos(cores), [cores]);
+}
+
+// ---------- Estrutura da tela ----------
+
+export function Tela({
+  children,
+  titulo,
+  eyebrow,
+  subtitulo,
+  topo,
+  semMargem = false,
+}: {
+  children: ReactNode;
+  titulo?: string;
+  eyebrow?: string;
+  subtitulo?: string;
+  topo?: ReactNode; // conteúdo de largura total antes do título (ex.: imagem de capa)
+  semMargem?: boolean;
+}) {
+  const e = useEstilos();
   return (
-    <View style={estilos.tela}>
-      <View style={estilos.topo}>
-        {podeVoltar ? (
-          <Pressable onPress={voltar} accessibilityRole="button" accessibilityLabel="Voltar" style={estilos.voltar}>
-            <Text style={estilos.voltarTexto}>‹ Voltar</Text>
-          </Pressable>
-        ) : (
-          <Text style={estilos.marca}>Cariri Cultural</Text>
-        )}
-        {acao}
-      </View>
-      <ScrollView contentContainerStyle={estilos.conteudo} keyboardShouldPersistTaps="handled">
-        <Text style={estilos.titulo} accessibilityRole="header">
-          {titulo}
-        </Text>
-        {children}
+    <View style={e.tela}>
+      <Cabecalho />
+      <ScrollView contentContainerStyle={{ paddingBottom: 96 }} keyboardShouldPersistTaps="handled">
+        {topo}
+        <View style={[e.conteudo, semMargem && { paddingHorizontal: 0 }]}>
+          {eyebrow ? <Text style={e.eyebrow}>{eyebrow}</Text> : null}
+          {titulo ? (
+            <Text style={e.titulo} accessibilityRole="header">
+              {titulo}
+            </Text>
+          ) : null}
+          {subtitulo ? <Text style={e.texto}>{subtitulo}</Text> : null}
+          {children}
+        </View>
       </ScrollView>
+      <BarraInferior />
     </View>
   );
 }
 
+function Cabecalho() {
+  const { podeVoltar, voltar } = useApp();
+  const { cores } = useTema();
+  const e = useEstilos();
+  return (
+    <View style={e.cabecalho}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.sm }}>
+        {podeVoltar ? (
+          <Pressable onPress={voltar} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={12}>
+            <Icone nome="arrow-back" cor={cores.primary} />
+          </Pressable>
+        ) : (
+          <Icone nome="menu" cor={cores.primary} />
+        )}
+        <Text style={e.marca}>Cariri Cultural</Text>
+      </View>
+      <AlternarTema />
+    </View>
+  );
+}
+
+// Botão de tema do protótipo: trilho com bolinha vermelha e ícone de lua/sol.
+function AlternarTema() {
+  const { cores, escuro, alternar } = useTema();
+  return (
+    <Pressable
+      onPress={alternar}
+      accessibilityRole="switch"
+      accessibilityLabel="Modo escuro"
+      accessibilityState={{ checked: escuro }}
+      style={{
+        width: 52,
+        height: 28,
+        borderRadius: raio.pilula,
+        backgroundColor: cores.surfaceContainerHigh,
+        flexDirection: escuro ? 'row-reverse' : 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 3,
+      }}
+    >
+      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: cores.primary }} />
+      <Icone nome={escuro ? 'light-mode' : 'dark-mode'} tamanho={14} cor={cores.onSurfaceVariant} />
+    </Pressable>
+  );
+}
+
+interface Aba {
+  rotulo: string;
+  icone: NomeIcone;
+  rota: Rota;
+  ativa: (r: Rota) => boolean;
+}
+
+function BarraInferior() {
+  const { rota, trocarAba, sessao } = useApp();
+  const { cores } = useTema();
+  const e = useEstilos();
+
+  const abas: Aba[] = sessao
+    ? [
+        {
+          rotulo: 'Painel',
+          icone: 'dashboard',
+          rota: { nome: 'painel' },
+          ativa: (r) => ['painel', 'atracoes', 'formAtracao', 'ofertas', 'formOferta'].includes(r.nome),
+        },
+        ...(sessao.administrador.perfil === 'AdministradorPlataforma'
+          ? [{ rotulo: 'Novo', icone: 'add-business' as NomeIcone, rota: { nome: 'formEquipamento' } as Rota, ativa: (r: Rota) => r.nome === 'formEquipamento' }]
+          : []),
+        { rotulo: 'Explorar', icone: 'explore', rota: { nome: 'explorar' }, ativa: (r) => r.nome === 'explorar' || r.nome === 'perfil' },
+        { rotulo: 'Perfil', icone: 'person', rota: { nome: 'conta' }, ativa: (r) => r.nome === 'conta' },
+      ]
+    : [
+        { rotulo: 'Início', icone: 'home', rota: { nome: 'inicio' }, ativa: (r) => r.nome === 'inicio' },
+        { rotulo: 'Explorar', icone: 'explore', rota: { nome: 'explorar' }, ativa: (r) => r.nome === 'explorar' || r.nome === 'perfil' },
+        { rotulo: 'Gestor', icone: 'storefront', rota: { nome: 'login' }, ativa: (r) => r.nome === 'login' },
+      ];
+
+  return (
+    <View style={e.barraInferior}>
+      {abas.map((aba) => {
+        const ativa = aba.ativa(rota);
+        const cor = ativa ? cores.primary : cores.onSurfaceVariant;
+        return (
+          <Pressable
+            key={aba.rotulo}
+            onPress={() => trocarAba(aba.rota)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: ativa }}
+            style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 4 }}
+          >
+            <Icone nome={aba.icone} cor={cor} />
+            <Text style={[tipo.caption, { color: cor, fontFamily: ativa ? fonte.semi : fonte.medio }]}>{aba.rotulo}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+// ---------- Controles ----------
+
 export function Botao({
   texto,
   onPress,
-  tipo = 'primario',
+  tipo: variante = 'primario',
+  icone,
   desabilitado,
+  estilo,
 }: {
   texto: string;
   onPress: () => void;
-  tipo?: 'primario' | 'secundario' | 'perigo';
+  tipo?: 'primario' | 'pilula' | 'contorno' | 'perigo' | 'texto';
+  icone?: NomeIcone;
   desabilitado?: boolean;
+  estilo?: ViewStyle;
 }) {
-  const estilo = tipo === 'primario' ? estilos.botaoPrimario : tipo === 'perigo' ? estilos.botaoPerigo : estilos.botaoSecundario;
-  const textoEstilo = tipo === 'secundario' ? estilos.botaoTextoSecundario : estilos.botaoTexto;
+  const { cores, escuro } = useTema();
+  const preenchido = variante === 'primario' || variante === 'pilula' || variante === 'perigo';
+  // No escuro, cores.error é um rosa claro: o botão de perigo usa errorContainer para manter o contraste.
+  const fundoPerigo = escuro ? cores.errorContainer : cores.error;
+  const textoPerigo = escuro ? cores.onErrorContainer : cores.onPrimary;
+  const fundo = variante === 'perigo' ? fundoPerigo : preenchido ? cores.primaryContainer : 'transparent';
+  const corTexto = variante === 'perigo' ? textoPerigo : preenchido ? cores.onPrimary : cores.primary;
   return (
     <Pressable
       onPress={onPress}
       disabled={desabilitado}
       accessibilityRole="button"
-      style={({ pressed }) => [estilos.botao, estilo, (pressed || desabilitado) && { opacity: 0.6 }]}
+      style={({ pressed }) => [
+        {
+          flexDirection: 'row',
+          gap: espaco.base,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: fundo,
+          borderRadius: variante === 'primario' || variante === 'perigo' ? raio.xl : raio.pilula,
+          paddingVertical: variante === 'texto' ? 6 : 14,
+          paddingHorizontal: variante === 'texto' ? 4 : 20,
+          borderWidth: variante === 'contorno' ? 1.5 : 0,
+          borderColor: cores.outline,
+          opacity: pressed || desabilitado ? 0.7 : 1,
+        },
+        preenchido && sombra(4),
+        estilo,
+      ]}
     >
-      <Text style={textoEstilo}>{texto}</Text>
+      {icone ? <Icone nome={icone} tamanho={20} cor={corTexto} /> : null}
+      <Text style={[tipo.labelMd, { color: corTexto, fontFamily: fonte.semi }]}>{texto}</Text>
     </Pressable>
   );
 }
 
-export function Campo({ rotulo, erro, ...props }: TextInputProps & { rotulo: string; erro?: boolean }) {
+export function Campo({
+  rotulo,
+  erro,
+  icone,
+  ...props
+}: TextInputProps & { rotulo: string; erro?: boolean; icone?: NomeIcone }) {
+  const { cores } = useTema();
+  const e = useEstilos();
   return (
-    <View style={{ gap: 4 }}>
-      <Text style={estilos.rotulo}>{rotulo}</Text>
-      <TextInput
-        accessibilityLabel={rotulo}
-        placeholderTextColor={cores.cinza}
-        style={[estilos.campo, props.multiline && { minHeight: 80, textAlignVertical: 'top' }, erro && estilos.campoErro]}
-        {...props}
-      />
+    <View style={{ gap: 6 }}>
+      <Text style={e.rotulo}>{rotulo}</Text>
+      <View style={[e.campo, props.multiline && { alignItems: 'flex-start' }, erro && { borderColor: cores.error, borderWidth: 2 }]}>
+        <TextInput
+          accessibilityLabel={rotulo}
+          placeholderTextColor={cores.outline}
+          style={[
+            tipo.bodyMd,
+            { flex: 1, color: cores.onSurface, paddingVertical: 12 },
+            props.multiline && { minHeight: 96, textAlignVertical: 'top' },
+            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+          ]}
+          {...props}
+        />
+        {icone ? <Icone nome={icone} cor={cores.outline} /> : null}
+      </View>
     </View>
   );
 }
 
-const corEstado: Record<Estado, string> = {
-  PUBLICADO: cores.verde,
-  PENDENTE: cores.ambar,
-  INATIVO: cores.cinza,
-  ARQUIVADO: cores.suave,
+// Busca em pílula da home e da tela Explorar.
+export function CampoBusca({
+  valor,
+  aoMudar,
+  aoEnviar,
+  elevado,
+}: {
+  valor: string;
+  aoMudar: (v: string) => void;
+  aoEnviar: () => void;
+  elevado?: boolean;
+}) {
+  const { cores } = useTema();
+  return (
+    <View
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: espaco.sm,
+          backgroundColor: cores.surfaceContainerLowest,
+          borderRadius: raio.pilula,
+          paddingHorizontal: 18,
+          borderWidth: elevado ? 0 : 1,
+          borderColor: cores.outlineVariant,
+        },
+        elevado && sombra(8),
+      ]}
+    >
+      <Icone nome="search" cor={cores.primary} />
+      <TextInput
+        accessibilityLabel="Termo de busca"
+        placeholder="Explore Crato, Juazeiro, Barbalha..."
+        placeholderTextColor={cores.outline}
+        value={valor}
+        onChangeText={aoMudar}
+        onSubmitEditing={aoEnviar}
+        returnKeyType="search"
+        style={[
+          tipo.bodyMd,
+          { flex: 1, color: cores.onSurface, paddingVertical: 14 },
+          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+        ]}
+      />
+      {valor ? (
+        <Pressable onPress={aoEnviar} accessibilityRole="button" accessibilityLabel="Pesquisar" hitSlop={8}>
+          <Icone nome="arrow-forward" cor={cores.primary} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export function Chip({
+  texto,
+  selecionado,
+  onPress,
+  icone,
+  suave,
+}: {
+  texto: string;
+  selecionado?: boolean;
+  onPress?: () => void;
+  icone?: NomeIcone;
+  suave?: boolean; // chips de sugestão (rosados) do protótipo
+}) {
+  const { cores } = useTema();
+  const fundo = selecionado ? cores.primaryContainer : suave ? cores.secondaryFixed : cores.surfaceContainerLowest;
+  const corTexto = selecionado ? cores.onPrimary : suave ? cores.onSecondaryFixed : cores.onSurface;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={onPress ? 'checkbox' : undefined}
+      accessibilityState={onPress ? { checked: !!selecionado } : undefined}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderRadius: raio.pilula,
+        backgroundColor: fundo,
+        borderWidth: selecionado || suave ? 0 : 1,
+        borderColor: cores.outlineVariant,
+      }}
+    >
+      {icone ? <Icone nome={icone} tamanho={16} cor={corTexto} /> : null}
+      <Text style={[tipo.labelMd, { color: corTexto }]}>{texto}</Text>
+    </Pressable>
+  );
+}
+
+// Etiqueta em caixa alta, como "FAMÍLIA" e "ACESSIBILIDADE" nos cartões do protótipo.
+export function Etiqueta({ texto, cor, fundo }: { texto: string; cor?: string; fundo?: string }) {
+  const { cores } = useTema();
+  return (
+    <View style={{ backgroundColor: fundo ?? cores.surfaceContainerHigh, borderRadius: raio.padrao, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' }}>
+      <Text style={[tipo.caption, { color: cor ?? cores.onSurfaceVariant, fontFamily: fonte.negrito, letterSpacing: 0.6 }]}>
+        {texto.toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
+const rotuloEstado: Record<Estado, string> = {
+  PUBLICADO: 'Publicado',
+  PENDENTE: 'Pendente',
+  INATIVO: 'Inativo',
+  ARQUIVADO: 'Arquivado',
 };
 
 export function SeloEstado({ estado }: { estado: Estado }) {
-  return (
-    <View style={[estilos.selo, { borderColor: corEstado[estado] }]}>
-      <Text style={[estilos.seloTexto, { color: corEstado[estado] }]}>{estado}</Text>
-    </View>
-  );
+  const { cores } = useTema();
+  const paleta: Record<Estado, { cor: string; fundo: string }> = {
+    PUBLICADO: { cor: cores.onSucesso, fundo: cores.sucesso },
+    PENDENTE: { cor: cores.aviso, fundo: cores.avisoContainer },
+    INATIVO: { cor: cores.onSurfaceVariant, fundo: cores.surfaceContainerHighest },
+    ARQUIVADO: { cor: cores.onSurfaceVariant, fundo: cores.surfaceContainerHigh },
+  };
+  return <Etiqueta texto={rotuloEstado[estado]} {...paleta[estado]} />;
 }
 
 // Mostra o erro da API com o fluxo (E1, E2...) e a regra, para ligar a tela ao modelo.
 export function MensagemErro({ erro }: { erro: unknown }) {
+  const { cores } = useTema();
+  const e = useEstilos();
   if (!erro) return null;
-  const corpo =
-    erro instanceof ApiError ? erro.corpo : { message: String((erro as Error)?.message ?? erro), action: undefined };
+  const corpo = erro instanceof ApiError ? erro.corpo : { message: String((erro as Error)?.message ?? erro), action: undefined };
   const ref = erro instanceof ApiError ? [erro.corpo.codigo, erro.corpo.regra].filter(Boolean).join(' · ') : '';
   return (
-    <View style={estilos.erro} accessibilityRole="alert">
-      <Text style={estilos.erroTitulo}>{corpo.message}</Text>
-      {corpo.action ? <Text style={estilos.erroTexto}>{corpo.action}</Text> : null}
-      {ref ? <Text style={estilos.erroRef}>{ref}</Text> : null}
+    <View style={[e.faixa, { backgroundColor: cores.errorContainer }]} accessibilityRole="alert">
+      <Icone nome="error-outline" cor={cores.onErrorContainer} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[tipo.labelMd, { color: cores.onErrorContainer }]}>{corpo.message}</Text>
+        {corpo.action ? <Text style={[tipo.bodyMd, { color: cores.onErrorContainer }]}>{corpo.action}</Text> : null}
+        {ref ? <Text style={[tipo.caption, { color: cores.onErrorContainer, fontFamily: fonte.negrito }]}>{ref}</Text> : null}
+      </View>
     </View>
   );
 }
 
-export function Aviso({ texto }: { texto: string }) {
+export function Aviso({ texto, icone = 'info-outline' }: { texto: string; icone?: NomeIcone }) {
+  const { cores } = useTema();
+  const e = useEstilos();
   return (
-    <View style={estilos.aviso}>
-      <Text style={estilos.avisoTexto}>{texto}</Text>
+    <View style={[e.faixa, { backgroundColor: cores.avisoContainer }]}>
+      <Icone nome={icone} cor={cores.aviso} />
+      <Text style={[tipo.bodyMd, { color: cores.aviso, flex: 1 }]}>{texto}</Text>
     </View>
   );
 }
 
 export function Carregando() {
-  return <ActivityIndicator color={cores.terracota} style={{ marginVertical: 24 }} />;
+  const { cores } = useTema();
+  return <ActivityIndicator color={cores.primary} style={{ marginVertical: espaco.md }} />;
 }
 
-export function Cartao({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
-  if (!onPress) return <View style={estilos.cartao}>{children}</View>;
+export function Cartao({ children, onPress, estilo }: { children: ReactNode; onPress?: () => void; estilo?: ViewStyle }) {
+  const e = useEstilos();
+  if (!onPress) return <View style={[e.cartao, estilo]}>{children}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [estilos.cartao, pressed && { opacity: 0.8 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [e.cartao, estilo, pressed && { opacity: 0.85 }]}>
       {children}
     </Pressable>
+  );
+}
+
+// Cartão de informação do perfil (HORÁRIO, PREÇOS, ACESSIBILIDADE, SEGURANÇA).
+export function CartaoInfo({ icone, rotulo, valor }: { icone: NomeIcone; rotulo: string; valor?: string | null }) {
+  const { cores } = useTema();
+  const e = useEstilos();
+  if (!valor) return null;
+  return (
+    <View style={[e.cartaoInfo]}>
+      <Icone nome={icone} cor={cores.primary} />
+      <Text style={[tipo.caption, { color: cores.onSurfaceVariant, fontFamily: fonte.negrito, letterSpacing: 0.6 }]}>
+        {rotulo.toUpperCase()}
+      </Text>
+      <Text style={[tipo.labelMd, { color: cores.onSurface }]}>{valor}</Text>
+    </View>
   );
 }
 
@@ -156,14 +453,16 @@ export function Confirmacao({
   onConfirmar: () => void;
   onCancelar: () => void;
 }) {
+  const { cores } = useTema();
+  const e = useEstilos();
   return (
     <Modal transparent visible={visivel} animationType="fade" onRequestClose={onCancelar}>
-      <View style={estilos.modalFundo}>
-        <View style={estilos.modal}>
-          <Text style={estilos.subtitulo}>{titulo}</Text>
-          <Text style={estilos.texto}>{mensagem}</Text>
-          <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'flex-end' }}>
-            <Botao texto="Cancelar" tipo="secundario" onPress={onCancelar} />
+      <View style={{ flex: 1, backgroundColor: cores.scrim, justifyContent: 'center', padding: espaco.md }}>
+        <View style={[e.cartao, { gap: espaco.sm, maxWidth: 480, width: '100%', alignSelf: 'center', padding: espaco.md }]}>
+          <Text style={e.subtitulo}>{titulo}</Text>
+          <Text style={e.texto}>{mensagem}</Text>
+          <View style={{ flexDirection: 'row', gap: espaco.sm, justifyContent: 'flex-end', marginTop: espaco.base }}>
+            <Botao texto="Cancelar" tipo="contorno" onPress={onCancelar} />
             <Botao texto={textoConfirmar} tipo="perigo" onPress={onConfirmar} />
           </View>
         </View>
@@ -172,51 +471,87 @@ export function Confirmacao({
   );
 }
 
-export const estilos = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: cores.fundo },
-  topo: {
-    paddingTop: 48,
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: cores.tinta,
-  },
-  marca: { color: '#F7F1E8', fontSize: 18, fontWeight: '700' },
-  voltar: { paddingVertical: 6 },
-  voltarTexto: { color: '#F7F1E8', fontSize: 16 },
-  conteudo: { padding: 20, gap: 14, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  titulo: { fontSize: 26, fontWeight: '700', color: cores.tinta },
-  subtitulo: { fontSize: 18, fontWeight: '700', color: cores.tinta },
-  texto: { fontSize: 15, color: cores.suave, lineHeight: 21 },
-  rotulo: { fontSize: 13, fontWeight: '600', color: cores.tinta },
-  campo: {
-    borderWidth: 1,
-    borderColor: cores.linha,
-    backgroundColor: cores.papel,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    color: cores.tinta,
-  },
-  campoErro: { borderColor: cores.terracota, borderWidth: 2 },
-  botao: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center' },
-  botaoPrimario: { backgroundColor: cores.terracota },
-  botaoPerigo: { backgroundColor: '#8E2C14' },
-  botaoSecundario: { backgroundColor: 'transparent', borderWidth: 1, borderColor: cores.terracota },
-  botaoTexto: { color: '#FFFDF9', fontWeight: '700', fontSize: 15 },
-  botaoTextoSecundario: { color: cores.terracota, fontWeight: '700', fontSize: 15 },
-  selo: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start' },
-  seloTexto: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
-  erro: { backgroundColor: cores.erroFundo, borderLeftWidth: 4, borderLeftColor: cores.terracota, padding: 12, borderRadius: 8, gap: 4 },
-  erroTitulo: { color: cores.tinta, fontWeight: '700', fontSize: 15 },
-  erroTexto: { color: cores.tinta, fontSize: 14 },
-  erroRef: { color: cores.terracota, fontSize: 12, fontWeight: '700' },
-  aviso: { backgroundColor: '#FFF4DB', borderLeftWidth: 4, borderLeftColor: cores.ambar, padding: 12, borderRadius: 8 },
-  avisoTexto: { color: cores.tinta, fontSize: 14 },
-  cartao: { backgroundColor: cores.papel, borderRadius: 14, padding: 14, gap: 6, borderWidth: 1, borderColor: cores.linha },
-  modalFundo: { flex: 1, backgroundColor: 'rgba(43,29,20,0.5)', justifyContent: 'center', padding: 24 },
-  modal: { backgroundColor: cores.papel, borderRadius: 14, padding: 20, gap: 14, maxWidth: 480, width: '100%', alignSelf: 'center' },
-});
+export function sombra(nivel: number): ViewStyle {
+  return Platform.select({
+    web: { boxShadow: `0 ${nivel / 2}px ${nivel * 2}px rgba(0,0,0,0.08)` } as ViewStyle,
+    default: {
+      shadowColor: '#000',
+      shadowOpacity: 0.08,
+      shadowRadius: nivel,
+      shadowOffset: { width: 0, height: nivel / 2 },
+      elevation: Math.round(nivel / 2),
+    },
+  }) as ViewStyle;
+}
+
+function criarEstilos(c: Cores) {
+  return StyleSheet.create({
+    tela: { flex: 1, backgroundColor: c.background },
+    cabecalho: {
+      paddingTop: Platform.OS === 'web' ? 14 : 48,
+      paddingBottom: 14,
+      paddingHorizontal: espaco.margem,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      backgroundColor: c.surfaceContainerLowest,
+      borderBottomWidth: 1,
+      borderBottomColor: c.surfaceContainerHigh,
+    },
+    marca: { ...tipo.headlineMd, fontFamily: fonte.negrito, color: c.primary },
+    conteudo: {
+      padding: espaco.container,
+      gap: espaco.stack,
+      maxWidth: 760,
+      width: '100%',
+      alignSelf: 'center',
+    },
+    eyebrow: { ...tipo.caption, fontFamily: fonte.negrito, color: c.primary, letterSpacing: 1.2 },
+    titulo: { ...tipo.headlineLg, color: c.onSurface },
+    subtitulo: { ...tipo.headlineMd, color: c.onSurface },
+    texto: { ...tipo.bodyMd, color: c.onSurfaceVariant },
+    rotulo: { ...tipo.labelMd, color: c.onSurface },
+    campo: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: espaco.base,
+      backgroundColor: c.surfaceContainerHigh,
+      borderRadius: raio.xl,
+      paddingHorizontal: 14,
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    cartao: {
+      backgroundColor: c.surfaceContainerLowest,
+      borderRadius: raio.card,
+      padding: espaco.margem,
+      gap: espaco.base,
+      borderWidth: 1,
+      borderColor: c.surfaceContainerHigh,
+      ...sombra(6),
+    },
+    cartaoInfo: {
+      flexBasis: '47%',
+      flexGrow: 1,
+      backgroundColor: c.surfaceContainerLow,
+      borderRadius: raio.card,
+      padding: espaco.margem,
+      gap: 6,
+      borderWidth: 1,
+      borderColor: c.surfaceContainerHigh,
+    },
+    faixa: { flexDirection: 'row', gap: espaco.sm, padding: espaco.sm, borderRadius: raio.xl, alignItems: 'flex-start' },
+    barraInferior: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      flexDirection: 'row',
+      backgroundColor: c.surfaceContainerLowest,
+      borderTopWidth: 1,
+      borderTopColor: c.outlineVariant,
+      paddingTop: 6,
+      paddingBottom: Platform.OS === 'ios' ? 24 : 8,
+    },
+  });
+}

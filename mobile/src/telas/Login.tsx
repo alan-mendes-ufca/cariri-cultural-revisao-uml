@@ -24,8 +24,8 @@ export default function Login() {
     setEnviando(true);
     setErro(null);
     try {
-      const { token, administrador } = await api.login(email.trim(), senha);
-      entrar({ token, administrador });
+      const { token, administrador, aviso } = await api.login(email.trim(), senha);
+      entrar({ token, administrador, aviso });
     } catch (e) {
       setErro(e);
     } finally {

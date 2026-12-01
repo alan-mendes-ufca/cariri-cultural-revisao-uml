@@ -1,7 +1,8 @@
 import AbcAdministrador from "./AbcAdministrador.js";
 
 // Gerencia o catálogo: cadastra e edita equipamentos culturais (UC-034, UC-035)
-// e cadastra estabelecimentos gastronômicos (UC-043). Não tem a associação
+// cadastra estabelecimentos gastronômicos (UC-043) e cadastra eventos com ou
+// sem sede (UC-090). Não tem a associação
 // "administra" porque pode atuar sobre qualquer local.
 const ACOES = new Set([
   "create:equipamento",
@@ -10,6 +11,11 @@ const ACOES = new Set([
   "reactivate:local",
   "create:estabelecimento",
   "read:locais:todos",
+  "create:evento",
+  "read:eventos",
+  "publish:evento",
+  "inactivate:evento",
+  "reactivate:evento",
 ]);
 
 export default class AdministradorPlataforma extends AbcAdministrador {

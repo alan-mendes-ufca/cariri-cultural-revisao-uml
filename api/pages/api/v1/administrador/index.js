@@ -16,8 +16,7 @@ function getHandler(request, response) {
 
   let locais = [];
   if (administrador instanceof AdministradorEquipamento) {
-    const equipamento = administrador.getEquipamento();
-    locais = equipamento ? [equipamento] : [];
+    locais = administrador.findAllEquipamentos();
   } else if (administrador instanceof AdministradorEstabelecimento) {
     locais = administrador.findAllEstabelecimentos();
   } else if (administrador instanceof AdministradorPlataforma) {
@@ -33,5 +32,6 @@ function getHandler(request, response) {
 export default createRouter()
   .use(controller.cors)
   .use(controller.injectAnonymousOrAdministrador)
+  .use(controller.expireEventos)
   .get(controller.requireAdministrador, getHandler)
   .handler(controller.errorHandlers);

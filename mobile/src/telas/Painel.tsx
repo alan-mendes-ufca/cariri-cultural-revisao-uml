@@ -105,13 +105,22 @@ export default function Painel() {
             </Text>
           </View>
           {perfil === 'AdministradorPlataforma' ? (
-            <Botao
-              texto="Novo equipamento"
-              icone="add"
-              tipo="pilula"
-              compacto
-              onPress={() => ir({ nome: 'formEquipamento' })}
-            />
+            <View style={{ flexDirection: 'row', gap: espaco.base, flexWrap: 'wrap' }}>
+              <Botao
+                texto="Eventos"
+                icone="event"
+                tipo="contorno"
+                compacto
+                onPress={() => ir({ nome: 'eventos' })}
+              />
+              <Botao
+                texto="Novo equipamento"
+                icone="add"
+                tipo="pilula"
+                compacto
+                onPress={() => ir({ nome: 'formEquipamento' })}
+              />
+            </View>
           ) : null}
         </View>
       </View>
@@ -177,7 +186,10 @@ export default function Painel() {
         <EstadoVazio
           icone="storefront"
           titulo="Nenhum local vinculado"
-          descricao="Esta conta administrativa não possui equipamentos ou estabelecimentos vinculados no momento."
+          descricao={
+            sessao?.aviso ??
+            'Esta conta administrativa não possui equipamentos ou estabelecimentos vinculados no momento.'
+          }
         />
       ) : null}
 
@@ -213,7 +225,7 @@ export default function Painel() {
                   justifyContent: 'center',
                 }}
               >
-                <Icone nome={iconeCategoria(local.categoria)} tamanho={24} cor={cores.primary} />
+                <Icone nome={iconeCategoria(local.categorias)} tamanho={24} cor={cores.primary} />
               </View>
             )}
 
@@ -224,7 +236,7 @@ export default function Painel() {
                 </Text>
               </View>
               <Text style={[tipo.caption, { color: cores.onSurfaceVariant }]}>
-                {local.categoria} · {local.cidade}
+                {[...local.categorias, local.cidade].join(' · ')}
               </Text>
               <View style={{ marginTop: 2 }}>
                 <SeloEstado estado={local.estado as Estado} />
@@ -286,6 +298,15 @@ export default function Painel() {
                 onPress={() => ir({ nome: 'ofertas', estabelecimento: local })}
               />
             ) : null}
+
+            {/* UC-090: eventos sediados neste local */}
+            <Botao
+              texto="Eventos"
+              icone="event"
+              tipo="pilula"
+              compacto
+              onPress={() => ir({ nome: 'eventos', sede: local })}
+            />
 
             {local.estado === 'PUBLICADO' ? (
               <Botao

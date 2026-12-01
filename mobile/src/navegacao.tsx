@@ -22,6 +22,8 @@ export type Rota =
   | { nome: 'ofertas'; estabelecimento: PerfilLocal }
   | { nome: 'formOferta'; estabelecimento: PerfilLocal; oferta?: Oferta }
   | { nome: 'formEquipamento' }
+  | { nome: 'eventos'; sede?: PerfilLocal } // sem sede: todos os eventos (plataforma)
+  | { nome: 'formEvento'; sede?: PerfilLocal } // sem sede: evento em praça etc. (plataforma)
   | { nome: 'sobre' };
 
 export interface QuadroPilha {
@@ -32,6 +34,7 @@ export interface QuadroPilha {
 interface Sessao {
   token: string;
   administrador: Administrador;
+  aviso?: string | null; // UC-038 A1: conta sem vínculo com local
 }
 
 interface ContextoApp {

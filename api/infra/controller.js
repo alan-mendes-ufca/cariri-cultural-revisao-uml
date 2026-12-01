@@ -13,7 +13,7 @@ import {
   UnauthorizedError,
   ValidationError,
 } from "./errors.js";
-import { AbcAdministrador, Sessao } from "../models/index.js";
+import { AbcAdministrador, Evento, Sessao } from "../models/index.js";
 
 const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || "*";
 
@@ -113,6 +113,14 @@ function requireAdministrador(request, response, next) {
   return next();
 }
 
+// RN-084 / ST04: antes de exibir locais e eventos, arquiva os eventos cujo
+// período terminou. O SQLite não tem gatilho por tempo, então a expiração
+// acontece na leitura: nenhum evento encerrado chega à resposta.
+function expireEventos(request, response, next) {
+  Evento.expireFinished(new Date());
+  return next();
+}
+
 // Lê um id inteiro positivo da rota.
 function parseId(value, nome = "id") {
   const id = Number(value);
@@ -132,6 +140,7 @@ const controller = {
   clearSessionCookie,
   injectAnonymousOrAdministrador,
   requireAdministrador,
+  expireEventos,
   parseId,
 };
 

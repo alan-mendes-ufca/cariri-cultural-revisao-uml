@@ -11,9 +11,11 @@ import { ProvedorApp, Rota, useApp } from './src/navegacao';
 import { ProvedorTema, useTema } from './src/tema';
 import Atracoes from './src/telas/Atracoes';
 import Conta from './src/telas/Conta';
+import Eventos from './src/telas/Eventos';
 import Explorar from './src/telas/Explorar';
 import FormAtracao from './src/telas/FormAtracao';
 import FormEquipamento from './src/telas/FormEquipamento';
+import FormEvento from './src/telas/FormEvento';
 import FormOferta from './src/telas/FormOferta';
 import Inicio from './src/telas/Inicio';
 import Login from './src/telas/Login';
@@ -55,6 +57,10 @@ function renderizarRota(rota: Rota) {
       return <FormOferta estabelecimento={rota.estabelecimento} oferta={rota.oferta} />;
     case 'formEquipamento':
       return <FormEquipamento />;
+    case 'eventos':
+      return <Eventos sede={rota.sede} />;
+    case 'formEvento':
+      return <FormEvento sede={rota.sede} />;
     case 'sobre':
       return <Sobre />;
   }

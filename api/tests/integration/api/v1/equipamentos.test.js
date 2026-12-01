@@ -15,18 +15,28 @@ describe("POST /api/v1/equipamentos (UC-034 / SEQ07)", () => {
     const { status, body } = await api("/api/v1/equipamentos", {
       method: "POST",
       token: tokenPlataforma,
-      body: { nome: "Biblioteca do Sítio", cidade: "Nova Olinda", categoriaId: 4 },
+      body: { nome: "Biblioteca do Sítio", cidade: "Nova Olinda", categoriaIds: [4] },
     });
     expect(status).toBe(201);
     expect(body.estado).toBe("PENDENTE");
     expect(body.pendencias).toContain("fotos reais (0 de 3)");
   });
 
+  test("E2: sem nenhuma categoria (classificado em 1..*)", async () => {
+    const { status, body } = await api("/api/v1/equipamentos", {
+      method: "POST",
+      token: tokenPlataforma,
+      body: { nome: "Casa sem categoria", cidade: "Crato", categoriaIds: [] },
+    });
+    expect(status).toBe(400);
+    expect(body.campos).toContain("categorias");
+  });
+
   test("A2 (RN-095): nome já cadastrado na mesma cidade", async () => {
     const { status, body } = await api("/api/v1/equipamentos", {
       method: "POST",
       token: tokenPlataforma,
-      body: { nome: "museu de paleontologia plácido cidade nuvens", cidade: "Santana do Cariri", categoriaId: 1 },
+      body: { nome: "museu de paleontologia plácido cidade nuvens", cidade: "Santana do Cariri", categoriaIds: [1] },
     });
     expect(status).toBe(409);
     expect(body.codigo).toBe("A2");
@@ -36,7 +46,7 @@ describe("POST /api/v1/equipamentos (UC-034 / SEQ07)", () => {
     const { status } = await api("/api/v1/equipamentos", {
       method: "POST",
       token: tokenMemorial,
-      body: { nome: "Outro", cidade: "Crato", categoriaId: 1 },
+      body: { nome: "Outro", cidade: "Crato", categoriaIds: [1] },
     });
     expect(status).toBe(403);
   });

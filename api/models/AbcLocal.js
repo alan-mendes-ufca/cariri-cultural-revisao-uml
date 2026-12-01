@@ -39,7 +39,7 @@ export default class AbcLocal {
     this.administradorId = row.administrador_id;
 
     // Associações do CLS01
-    this.categoria = Categoria.findOneById(row.categoria_id); // classificado em (1)
+    this.categorias = row.id ? Categoria.findAllByLocalId(row.id) : []; // classificado em (1..*)
     this.horarios = row.id ? HorarioFuncionamento.findAllByLocalId(row.id) : []; // funciona em (composição)
     this.imagens = row.id ? Imagem.findAllByLocalId(row.id) : []; // exibe (composição)
   }
@@ -71,16 +71,17 @@ export default class AbcLocal {
   static findAllByTermo(termo) {
     const alvo = normalizar(termo);
     return AbcLocal.findAllPublished().filter((local) =>
-      [local.nome, local.cidade, local.categoria?.nome ?? "", ...local.palavrasChave].some((campo) =>
+      [local.nome, local.cidade, ...local.categorias.map((c) => c.nome), ...local.palavrasChave].some((campo) =>
         normalizar(campo).includes(alvo),
       ),
     );
   }
 
   // UC-005 passo 3: aplica os filtros de categoria sobre o catálogo publicado.
+  // Um local entra se tiver ao menos uma das categorias pedidas.
   static findAllByCategorias(categorias) {
     const ids = new Set(categorias.map((c) => c.id));
-    return AbcLocal.findAllPublished().filter((local) => ids.has(local.categoria?.id));
+    return AbcLocal.findAllPublished().filter((local) => local.categorias.some((c) => ids.has(c.id)));
   }
 
   static findAllPublished() {
@@ -127,7 +128,6 @@ export default class AbcLocal {
       regras_do_local: dados.regrasDoLocal ?? "",
       fonte_dados: dados.fonteDados ?? "",
       data_ultima_verificacao: dados.dataUltimaVerificacao ?? null,
-      categoria_id: dados.categoriaId,
       administrador_id: dados.administradorId ?? null,
       ...colunasDaSubclasse,
     };
@@ -137,9 +137,18 @@ export default class AbcLocal {
       Object.values(comuns),
     );
     const id = Number(lastInsertRowid);
+    AbcLocal.saveCategorias(id, dados.categoriaIds);
     for (const horario of dados.horarios ?? []) HorarioFuncionamento.createForLocal(id, horario);
     for (const imagem of dados.imagens ?? []) Imagem.create({ ...imagem, localId: id });
     return id;
+  }
+
+  // classificado em (1..*): substitui as categorias do local.
+  static saveCategorias(localId, categoriaIds) {
+    database.run("DELETE FROM locais_categorias WHERE local_id = ?", [localId]);
+    for (const categoriaId of new Set(categoriaIds)) {
+      database.run("INSERT INTO locais_categorias (local_id, categoria_id) VALUES (?, ?)", [localId, categoriaId]);
+    }
   }
 
   // Campos obrigatórios para existir o cadastro (E2: dados inválidos). Diferente
@@ -148,7 +157,9 @@ export default class AbcLocal {
     const campos = [];
     if (!dados.nome?.trim()) campos.push("nome");
     if (!dados.cidade?.trim()) campos.push("cidade");
-    if (!dados.categoriaId || !Categoria.findOneById(dados.categoriaId)) campos.push("categoria");
+    // classificado em (1..*): ao menos uma categoria, e todas existentes.
+    const ids = dados.categoriaIds ?? [];
+    if (ids.length === 0 || ids.some((id) => !Categoria.findOneById(id))) campos.push("categorias");
     if (campos.length) {
       throw new ValidationError({
         message: `Preencha os campos obrigatórios: ${campos.join(", ")}.`,
@@ -216,8 +227,17 @@ export default class AbcLocal {
     return this.estado === EnumEstadoPublicacao.PUBLICADO;
   }
 
-  // Gancho para as subclasses atualizarem os conteúdos vinculados.
-  aoMudarEstado() {}
+  // Gancho para as subclasses atualizarem os conteúdos vinculados. Por padrão,
+  // reavalia os eventos sediados (RN-071, RN-072; UC-009 E1). Subclasses que
+  // redefinem chamam super.aoMudarEstado().
+  aoMudarEstado() {
+    for (const evento of tipos.Evento?.findAllByLocalId(this.id) ?? []) evento.updateVisibility();
+  }
+
+  // UC-009: agenda pública do local, com os eventos publicados que ele sedia.
+  findAllEventosAgenda() {
+    return tipos.Evento?.findAllPublishedByLocalId(this.id) ?? [];
+  }
 
   salvarEstado(estado) {
     database.run("UPDATE locais SET estado = ?, updated_at = ? WHERE id = ?", [estado, new Date().toISOString(), this.id]);
@@ -251,7 +271,7 @@ export default class AbcLocal {
       nome: this.nome,
       descricao: this.descricao,
       cidade: this.cidade,
-      categoria: this.categoria?.nome ?? null,
+      categorias: this.categorias.map((c) => c.nome),
       estado: this.estado,
       imagem: this.imagens[0]?.url ?? null,
     };
@@ -276,6 +296,7 @@ export default class AbcLocal {
       aberto_agora: this.isOpenAt(agora),
       horarios: this.horarios,
       imagens: this.imagens,
+      eventos: this.findAllEventosAgenda().map((evento) => evento.toResumo()), // UC-009
     };
   }
 

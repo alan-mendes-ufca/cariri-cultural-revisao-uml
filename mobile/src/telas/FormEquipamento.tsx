@@ -26,7 +26,7 @@ export default function FormEquipamento() {
   const [dados, setDados] = useState({
     nome: '',
     cidade: '',
-    categoriaId: 0,
+    categoriaIds: [] as number[],
     tipo: '',
     descricao: '',
     endereco: '',
@@ -65,7 +65,7 @@ export default function FormEquipamento() {
         await api.criarEquipamento(sessao!.token, {
           nome: dados.nome,
           cidade: dados.cidade,
-          categoriaId: dados.categoriaId || undefined,
+          categoriaIds: dados.categoriaIds,
           tipo: dados.tipo,
           descricao: dados.descricao,
           endereco: dados.endereco,
@@ -190,16 +190,21 @@ export default function FormEquipamento() {
         />
 
         <View style={{ gap: 8 }}>
-          <Text style={[tipo.labelMd, { color: cores.onSurface }]}>Categoria *</Text>
+          <Text style={[tipo.labelMd, { color: cores.onSurface }]}>Categorias * (uma ou mais)</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.base }}>
             {categorias.map((c) => {
-              const ativa = dados.categoriaId === c.id;
+              const ativa = dados.categoriaIds.includes(c.id);
               return (
                 <Pressable
                   key={c.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: ativa }}
-                  onPress={() => setDados((d) => ({ ...d, categoriaId: c.id }))}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: ativa }}
+                  onPress={() =>
+                    setDados((d) => ({
+                      ...d,
+                      categoriaIds: ativa ? d.categoriaIds.filter((id) => id !== c.id) : [...d.categoriaIds, c.id],
+                    }))
+                  }
                   style={({ pressed }) => ({
                     flexBasis: '47%',
                     flexGrow: 1,
@@ -209,10 +214,10 @@ export default function FormEquipamento() {
                     paddingVertical: 12,
                     paddingHorizontal: 12,
                     borderRadius: raio.xl,
-                    borderWidth: ativa || camposComErro.includes('categoria') ? 1.5 : 1,
+                    borderWidth: ativa || camposComErro.includes('categorias') ? 1.5 : 1,
                     borderColor: ativa
                       ? cores.primary
-                      : camposComErro.includes('categoria')
+                      : camposComErro.includes('categorias')
                         ? cores.error
                         : cores.outlineVariant,
                     backgroundColor: ativa ? cores.secondaryFixed : cores.surfaceContainerLow,

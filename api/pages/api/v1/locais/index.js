@@ -1,6 +1,6 @@
 import { createRouter } from "next-connect";
 import controller from "../../../../infra/controller.js";
-import { AbcLocal, Categoria, Evento } from "../../../../models/index.js";
+import { AbcLocal, Categoria } from "../../../../models/index.js";
 
 // "Museu,Teatro" ou ?categorias=Museu&categorias=Teatro → ["Museu", "Teatro"]
 function normalizarLista(valor) {
@@ -12,8 +12,6 @@ function normalizarLista(valor) {
 // incluindo o UC-069 (validar parâmetros). Acesso público (RN-022).
 //   GET /api/v1/locais?termo=juazeiro&categorias=Museu,Teatro
 function getHandler(request, response) {
-  Evento.expireFinished(new Date());
-
   const termo = typeof request.query.termo === "string" ? request.query.termo : "";
   const nomesCategorias = normalizarLista(request.query.categorias);
 
@@ -51,5 +49,6 @@ function getHandler(request, response) {
 
 export default createRouter()
   .use(controller.cors)
+  .use(controller.expireEventos)
   .get(getHandler)
   .handler(controller.errorHandlers);

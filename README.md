@@ -40,7 +40,7 @@ cd api && npm test
 ### Contas de teste
 
 Ficam em [`api/infra/seed.js`](api/infra/seed.js), com a senha na constante `SENHA_TESTE`. Há uma conta por perfil
-(plataforma, equipamento, estabelecimento), uma conta inativa (UC-038 E2) e uma sem vínculo (UC-038 E3).
+(plataforma, equipamento, estabelecimento), uma conta inativa (UC-038 E2) e uma sem vínculo (UC-038 A1).
 
 ### Dados do seed
 
@@ -65,7 +65,9 @@ As **ofertas** são fictícias e dizem isso na descrição.
 | `EnumEstadoPublicacao`, `EnumTipoAcao`, `EnumFormatoAtendimento` | [`api/models/enums.js`](api/models/enums.js) |
 | Herança `AbcLocal` / `AbcAdministrador` | uma tabela por hierarquia (`locais.tipo_local`, `administradores.tipo_admin`) em [`001`](api/infra/migrations/001_create-catalogo.sql) e [`002`](api/infra/migrations/002_create-acesso-e-auditoria.sql) |
 | Composição (`oferece`, `divulga`, `funciona em`, `exibe`) | `NOT NULL` + `ON DELETE CASCADE` |
-| `administra` 1–1 (equipamento) e 1–1..* (estabelecimento) | `locais.administrador_id` + índice único parcial para equipamentos |
+| `administra` 0..1–0..* (equipamento e estabelecimento) | `locais.administrador_id`, nulo enquanto o local não tem administrador |
+| `classificado em` 0..*–1..* | tabela `locais_categorias`; o mínimo de uma categoria é validado em `AbcLocal.validateRequired` |
+| `sedia` 0..1–0..* com `{a sede não é um Evento}` | `locais.local_sede_id`; a restrição é validada em `Evento.validateSede` e garantida no banco pelos gatilhos `locais_sede_nao_e_evento_insert` e `_update` |
 
 ## Rastreabilidade
 
@@ -73,11 +75,13 @@ As **ofertas** são fictícias e dizem isso na descrição.
 | --- | --- | --- | --- | --- |
 | Pesquisar e filtrar | UC-004, UC-005, UC-069 | `Categoria.validateApproved`, `AbcLocal.validateSearchParams`, `findAllByTermo`, `findAllByCategorias` | `GET /api/v1/locais` · tela Explorar | buscar "padre cícero"; filtrar Museu + Memorial (A2); termo "a" (E2); categoria "Balada" (E1) |
 | Consultar perfil | UC-006, SEQ08 | `AbcLocal.findOnePublishedById`, `isOpenAt`, `HorarioFuncionamento.covers`, `getAlertaProcedencia` | `GET /api/v1/locais/:id` · tela Perfil | Museu de Paleontologia (fonte de 2024 → alerta E2); Mestre Noza pendente (E1) |
-| Autenticar | UC-038, SEQ03 | `AbcAdministrador.getAuthenticated`, `Sessao.create`, `Sessao.findOneValidByToken` | `POST /api/v1/sessoes` · tela Login | senha errada (E1), conta inativa (E2), sem vínculo (E3) |
+| Autenticar | UC-038, SEQ03 | `AbcAdministrador.getAuthenticated`, `Sessao.create`, `Sessao.findOneValidByToken` | `POST /api/v1/sessoes` · tela Login | senha errada (E1), conta inativa (E2), sem vínculo (A1) |
 | Cadastrar equipamento | UC-034, SEQ07, ST03 | `AdministradorPlataforma.can`, `EquipamentoCultural.validateUniqueNome`, `create`, `publish`, `RegistroAuditoria.create` | `POST /api/v1/equipamentos` · Painel › Cadastrar | sem fotos fica PENDENTE (A1); nome repetido (A2) |
 | Ciclo do equipamento | ST03 | `publish`, `inactivate`, `reactivate`, `aoMudarEstado` → `Atracao.updateVisibility` | `POST /api/v1/locais/:id/estado` · Painel | desativar some da busca e oculta atrações; publicar inativo é bloqueado |
 | Cadastrar atração | UC-039, ACT02, SEQ05 | `AdministradorEquipamento.can`, `Atracao.create`, `getMissingData`, `updateVisibility` | `POST /api/v1/equipamentos/:id/atracoes` · Atrações | com e sem dados mínimos (A1); equipamento de outro admin (E1) |
 | Editar/remover atração | UC-040, UC-041 | `Atracao.update`, `Atracao.inactivateById` | `PATCH`/`DELETE /api/v1/atracoes/:id` | remover duas vezes (E2); histórico em `/api/v1/auditoria` |
+| Cadastrar evento | UC-090, ST04 | `AbcAdministrador.can`, `Evento.validatePeriodo`, `validateSede`, `create`, `publish`, `RegistroAuditoria.create` | `POST /api/v1/eventos` · Painel › Eventos › Novo evento | fim antes do início (E2); sede = outro evento (E3); sede de outro admin (E1); sem descrição → PENDENTE (A1) |
+| Agenda e ciclo do evento | UC-009, ST04, RN-084 | `AbcLocal.findAllEventosAgenda`, `Evento.expireFinished` (middleware `controller.expireEventos`), `updateVisibility`, `inactivate`, `reactivate` | `GET /api/v1/locais/:id` (campo `eventos`) · Perfil › Agenda; `POST /api/v1/locais/:id/estado` · Eventos | Coisas do Sertão mostra o Forró; o Show de São João (encerrado) é arquivado na primeira leitura; Sarau no Memorial (sede inativa) fica PENDENTE |
 | Ciclo da oferta | UC-044/045/046, SEQ06, SEQ04, ST02 | `Oferta.create`, `update`, `inactivateById`, `expireOverdue`, `updateVisibility` | `/api/v1/estabelecimentos/:id/ofertas`, `/api/v1/ofertas/:id` · Ofertas | período inválido (E2); oferta na Budega (não publicada) → PENDENTE (A1); editar ARQUIVADO bloqueado |
 
 ## Diferenças em relação aos modelos
@@ -86,7 +90,8 @@ Precisam entrar nas atas e, se a equipe concordar, nos diagramas:
 
 - `AbcLocal.inactivate()` e `reactivate()` não existem no CLS01, mas são os eventos "desativar" e "reativar" do ST03.
 - `AbcLocal.getAlertaProcedencia()`, `getPendencias()` e `toPerfil()` são auxiliares de apresentação (UC-006 E2, A1 dos cadastros).
-- `Evento` não tem cadastro no recorte: os eventos entram pelo seed (limitação já registrada na call do CLS01).
+- O cadastro de `Evento` está no UC-090, criado fora dos 14 casos priorizados para completar a agenda do UC-009. Os eventos da seed são fictícios e dizem isso na descrição.
+- O vínculo `administra` não é criado por nenhum dos 14 casos de uso: vem da seed (limitação assumida).
 - O app envia o token no cabeçalho `Authorization: Bearer`; o nextlab usa só cookie.
 - RN-014 (três fotos reais): para estabelecimentos gastronômicos aceitamos fotos ilustrativas, porque não há fotos livres
   dos restaurantes. Equipamentos culturais continuam exigindo fotos reais.

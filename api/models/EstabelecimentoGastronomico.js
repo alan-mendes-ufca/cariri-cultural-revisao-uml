@@ -73,6 +73,7 @@ export default class EstabelecimentoGastronomico extends AbcLocal {
 
   // RN-071 / RN-072: estabelecimento inativo tira as ofertas da exibição.
   aoMudarEstado() {
+    super.aoMudarEstado();
     for (const oferta of Oferta.findAllByEstabelecimentoId(this.id)) oferta.updateVisibility();
   }
 

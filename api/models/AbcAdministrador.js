@@ -38,7 +38,8 @@ export default class AbcAdministrador {
     return row ? AbcAdministrador.fromRow(row) : null;
   }
 
-  // UC-038 / SEQ03. E1: credenciais inválidas; E2: conta inativa; E3: vínculo obrigatório ausente.
+  // UC-038 / SEQ03. E1: credenciais inválidas; E2: conta inativa.
+  // Conta sem vínculo com local não é erro: é o A1 (ver possuiVinculo).
   static async getAuthenticated(email, senha) {
     const administrador = AbcAdministrador.findOneByEmail(email);
     const senhaConfere = administrador ? await AbcAdministrador.comparePassword(senha ?? "", administrador.senhaHash) : false;
@@ -56,14 +57,6 @@ export default class AbcAdministrador {
         message: "Acesso negado: conta inativa.",
         action: "Procure o administrador da plataforma para reativar a conta.",
         codigo: "E2",
-      });
-    }
-    if (!administrador.possuiVinculoObrigatorio()) {
-      throw new ForbiddenError({
-        message: "Acesso negado: a conta não está vinculada a nenhum local.",
-        action: "Procure o administrador da plataforma para vincular a conta ao local que você administra.",
-        codigo: "E3",
-        regra: "RN-067",
       });
     }
     return administrador;
@@ -104,8 +97,9 @@ export default class AbcAdministrador {
     }
   }
 
-  // Perfis com vínculo obrigatório redefinem (UC-038 E3).
-  possuiVinculoObrigatorio() {
+  // UC-038 A1: perfis que dependem de vínculo com local redefinem. Sem vínculo,
+  // a sessão é criada, mas can() nega as ações de gestão (RN-067).
+  possuiVinculo() {
     return true;
   }
 

@@ -60,12 +60,12 @@ export default function CartaoLocal({
                 justifyContent: 'center',
               }}
             >
-              <Icone nome={iconeCategoria(local.categoria)} tamanho={34} cor={cores.outline} />
+              <Icone nome={iconeCategoria(local.categorias)} tamanho={34} cor={cores.outline} />
             </View>
           )}
 
           {/* Selo discreto da categoria sobre a foto */}
-          {local.categoria ? (
+          {local.categorias.length ? (
             <View
               style={{
                 position: 'absolute',
@@ -80,8 +80,8 @@ export default function CartaoLocal({
                 borderRadius: raio.pilula,
               }}
             >
-              <Icone nome={iconeCategoria(local.categoria)} tamanho={13} cor="#FFFFFF" />
-              <Text style={[tipo.captionSm, { color: '#FFFFFF', letterSpacing: 0.2 }]}>{local.categoria}</Text>
+              <Icone nome={iconeCategoria(local.categorias)} tamanho={13} cor="#FFFFFF" />
+              <Text style={[tipo.captionSm, { color: '#FFFFFF', letterSpacing: 0.2 }]}>{local.categorias.join(' · ')}</Text>
             </View>
           ) : null}
         </View>

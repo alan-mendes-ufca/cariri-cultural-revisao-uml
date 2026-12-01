@@ -14,7 +14,12 @@ async function postHandler(request, response) {
   const sessao = Sessao.create(administrador.id);
   controller.setSessionCookie(sessao.token, response);
 
-  return response.status(201).json({ ...sessao.toJSON(), administrador });
+  // UC-038 A1: sem vínculo com local, a sessão é criada e a limitação é informada.
+  const aviso = administrador.possuiVinculo()
+    ? null
+    : "Sua conta ainda não está vinculada a nenhum local. Você pode entrar, mas não consegue gerir conteúdos até o administrador da plataforma fazer o vínculo.";
+
+  return response.status(201).json({ ...sessao.toJSON(), administrador, aviso });
 }
 
 // Logout: expira a sessão atual.

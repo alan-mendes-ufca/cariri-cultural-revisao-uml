@@ -39,6 +39,12 @@ describe("GET /api/v1/locais (UC-004, UC-005, UC-069)", () => {
     expect(body.filtros_sem_resultado).toEqual(["Memorial"]);
   });
 
+  test("UC-005: um local pode ter várias categorias (Museu e Família)", async () => {
+    const { body } = await api("/api/v1/locais?categorias=Fam%C3%ADlia");
+    const museu = body.resultados.find((r) => r.nome === "Museu de Paleontologia Plácido Cidade Nuvens");
+    expect(museu.categorias).toEqual(["Família", "Museu"]);
+  });
+
   test("UC-069 E1: categoria fora da taxonomia aprovada", async () => {
     const { status, body } = await api("/api/v1/locais?categorias=Balada");
     expect(status).toBe(400);

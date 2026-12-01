@@ -45,13 +45,33 @@ describe("POST /api/v1/sessoes (UC-038)", () => {
     expect(body.codigo).toBe("E2");
   });
 
-  test("E3: conta sem vínculo obrigatório", async () => {
+  test("A1: conta sem vínculo entra com permissões limitadas e é avisada", async () => {
     const { status, body } = await api("/api/v1/sessoes", {
       method: "POST",
       body: { email: "semvinculo@cariri.test", senha: SENHA_TESTE },
     });
-    expect(status).toBe(403);
-    expect(body.codigo).toBe("E3");
+    expect(status).toBe(201);
+    expect(body.aviso).toMatch(/não está vinculada/);
+
+    const painel = await api("/api/v1/administrador", { token: body.token });
+    expect(painel.status).toBe(200);
+    expect(painel.body.locais).toEqual([]);
+
+    // RN-067: sem vínculo, nenhuma ação de gestão é liberada.
+    const atracao = await api("/api/v1/equipamentos/2/atracoes", {
+      method: "POST",
+      token: body.token,
+      body: { titulo: "Tentativa", descricao: "Não deveria ser criada" },
+    });
+    expect(atracao.status).toBe(403);
+  });
+
+  test("conta com vínculo não recebe aviso", async () => {
+    const { body } = await api("/api/v1/sessoes", {
+      method: "POST",
+      body: { email: "museu@cariri.test", senha: SENHA_TESTE },
+    });
+    expect(body.aviso).toBeNull();
   });
 
   test("logout expira a sessão", async () => {

@@ -29,7 +29,7 @@ import {
 } from '../componentes';
 import { useApp } from '../navegacao';
 import { espaco, fonte, raio, tipo, useTema } from '../tema';
-import { dataBr, hojeIso, iconeCategoria } from '../visual';
+import { dataBr, hojeIso, iconeCategoria, periodoEvento } from '../visual';
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const reais = (v?: number | null) =>
@@ -63,7 +63,7 @@ function LinhaDetalhe({ icone, rotulo, texto }: { icone: NomeIcone; rotulo: stri
 }
 
 export default function Perfil({ localId }: { localId: number }) {
-  const { voltar, sessao, estaSalvo, alternarSalvo } = useApp();
+  const { voltar, ir, sessao, estaSalvo, alternarSalvo } = useApp();
   const { cores } = useTema();
   const { width } = useWindowDimensions();
   const [local, setLocal] = useState<PerfilLocal | null>(null);
@@ -201,7 +201,7 @@ export default function Perfil({ localId }: { localId: number }) {
               justifyContent: 'center',
             }}
           >
-            <Icone nome={iconeCategoria(local.categoria)} tamanho={42} cor={cores.outline} />
+            <Icone nome={iconeCategoria(local.categorias)} tamanho={42} cor={cores.outline} />
           </View>
         )}
 
@@ -322,13 +322,14 @@ export default function Perfil({ localId }: { localId: number }) {
       {/* Identificação principal e status */}
       <View style={{ gap: espaco.sm, marginTop: -8 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          {local.categoria ? (
+          {local.categorias.map((nome) => (
             <Etiqueta
-              texto={local.categoria}
+              key={nome}
+              texto={nome}
               cor={cores.onSecondaryFixed}
               fundo={cores.secondaryFixed}
             />
-          ) : null}
+          ))}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Icone nome="location-on" tamanho={15} cor={cores.primary} />
             <Text style={[tipo.caption, { color: cores.onSurfaceVariant, fontFamily: fonte.semi }]}>
@@ -459,6 +460,46 @@ export default function Perfil({ localId }: { localId: number }) {
               ) : null}
             </Cartao>
           ))}
+        </View>
+      ) : null}
+
+      {/* Sede do evento (associação sedia) */}
+      {local.tipo_local === 'Evento' && local.sede ? (
+        <Cartao
+          onPress={local.sede.publicado ? () => ir({ nome: 'perfil', localId: local.sede!.id }) : undefined}
+          estilo={{ flexDirection: 'row', alignItems: 'center', gap: espaco.sm }}
+        >
+          <Icone nome="storefront" tamanho={22} cor={cores.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={[tipo.caption, { color: cores.onSurfaceVariant }]}>Sediado em</Text>
+            <Text style={[tipo.titleMd, { color: cores.onSurface }]}>{local.sede.nome}</Text>
+          </View>
+          {local.sede.publicado ? <Icone nome="chevron-right" tamanho={22} cor={cores.outline} /> : null}
+        </Cartao>
+      ) : null}
+
+      {/* UC-009: agenda de eventos sediados aqui */}
+      {local.tipo_local !== 'Evento' ? (
+        <View style={{ gap: espaco.sm }}>
+          <Text style={[tipo.headlineMd, { color: cores.onSurface }]}>Agenda</Text>
+          {local.eventos && local.eventos.length > 0 ? (
+            local.eventos.map((ev) => (
+              <Cartao
+                key={ev.id}
+                onPress={() => ir({ nome: 'perfil', localId: ev.id })}
+                estilo={{ borderLeftWidth: 4, borderLeftColor: cores.primary, gap: 6 }}
+              >
+                <Text style={[tipo.titleMd, { color: cores.onSurface }]}>{ev.nome}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Icone nome="event" tamanho={15} cor={cores.primary} />
+                  <Text style={[tipo.caption, { color: cores.onSurfaceVariant }]}>{periodoEvento(ev.inicio, ev.fim)}</Text>
+                </View>
+              </Cartao>
+            ))
+          ) : (
+            // UC-009 A1: sem programação vigente.
+            <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant }]}>Não há eventos programados neste local.</Text>
+          )}
         </View>
       ) : null}
 

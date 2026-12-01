@@ -21,4 +21,4 @@ function getHandler(request, response) {
   return response.status(200).json(local.toPerfil(new Date()));
 }
 
-export default createRouter().use(controller.cors).get(getHandler).handler(controller.errorHandlers);
+export default createRouter().use(controller.cors).use(controller.expireEventos).get(getHandler).handler(controller.errorHandlers);

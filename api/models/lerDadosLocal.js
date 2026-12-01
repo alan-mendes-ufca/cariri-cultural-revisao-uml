@@ -20,6 +20,9 @@ const TEXTO = [
   "cardapio",
   "faixaPrecos",
   "formatoAtendimento",
+  "inicio",
+  "fim",
+  "programacaoMusical",
 ];
 
 export function lerDadosLocal(body = {}) {
@@ -27,7 +30,14 @@ export function lerDadosLocal(body = {}) {
   for (const campo of TEXTO) {
     if (body[campo] !== undefined && body[campo] !== null) dados[campo] = String(body[campo]).trim();
   }
-  if (body.categoriaId !== undefined) dados.categoriaId = Number(body.categoriaId);
+  // classificado em (1..*): lista de ids. Aceita também um id único (categoriaId).
+  if (body.categoriaIds !== undefined) {
+    const lista = Array.isArray(body.categoriaIds) ? body.categoriaIds : [body.categoriaIds];
+    dados.categoriaIds = lista.map(Number).filter((id) => Number.isInteger(id) && id > 0);
+  } else if (body.categoriaId !== undefined) {
+    dados.categoriaIds = [Number(body.categoriaId)];
+  }
+  if (body.localSedeId !== undefined) dados.localSedeId = body.localSedeId ? Number(body.localSedeId) : null;
   if (body.valorEntrada !== undefined) dados.valorEntrada = body.valorEntrada;
   if (body.couvertArtistico !== undefined) dados.couvertArtistico = body.couvertArtistico;
   if (body.administradorId !== undefined) dados.administradorId = body.administradorId ? Number(body.administradorId) : null;

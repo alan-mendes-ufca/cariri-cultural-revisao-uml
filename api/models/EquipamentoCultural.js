@@ -17,7 +17,6 @@ const COLUNAS_COMUNS = {
   regrasDoLocal: "regras_do_local",
   fonteDados: "fonte_dados",
   dataUltimaVerificacao: "data_ultima_verificacao",
-  categoriaId: "categoria_id",
   tipo: "tipo",
   servicosDisponiveis: "servicos_disponiveis",
 };
@@ -58,7 +57,7 @@ export default class EquipamentoCultural extends AbcLocal {
     AbcLocal.validateRequired({
       nome: dados.nome ?? equipamento.nome,
       cidade: dados.cidade ?? equipamento.cidade,
-      categoriaId: dados.categoriaId ?? equipamento.categoria?.id,
+      categoriaIds: dados.categoriaIds ?? equipamento.categorias.map((c) => c.id),
     });
 
     const sets = {};
@@ -77,6 +76,7 @@ export default class EquipamentoCultural extends AbcLocal {
           [...Object.values(sets), new Date().toISOString(), id],
         );
       }
+      if (dados.categoriaIds !== undefined) AbcLocal.saveCategorias(id, dados.categoriaIds);
       if (dados.horarios !== undefined) {
         database.run("DELETE FROM horarios_funcionamento WHERE local_id = ?", [id]);
         for (const h of dados.horarios) HorarioFuncionamento.createForLocal(id, h);
@@ -123,6 +123,7 @@ export default class EquipamentoCultural extends AbcLocal {
 
   // RN-071 / RN-072: ao mudar o estado do equipamento, as atrações acompanham.
   aoMudarEstado() {
+    super.aoMudarEstado();
     for (const atracao of this.findAllAtracoes()) atracao.updateVisibility();
   }
 

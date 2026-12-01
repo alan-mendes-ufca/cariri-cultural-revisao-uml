@@ -31,9 +31,11 @@ export interface LocalResumo {
   nome: string;
   descricao: string;
   cidade: string;
-  categoria: string | null;
+  categorias: string[]; // classificado em (1..*)
   estado: Estado;
   imagem: string | null;
+  inicio?: string; // Evento
+  fim?: string;
 }
 
 export interface Horario {
@@ -100,6 +102,8 @@ export interface PerfilLocal extends LocalResumo {
   inicio?: string;
   fim?: string;
   programacao_musical?: string;
+  sede?: { id: number; nome: string; publicado: boolean } | null; // Evento: associação sedia
+  eventos?: LocalResumo[]; // UC-009: agenda da sede
   pendencias?: string[];
 }
 
@@ -157,7 +161,7 @@ export const api = {
   perfil: (id: number) => request<PerfilLocal>(`/api/v1/locais/${id}`),
 
   login: (email: string, senha: string) =>
-    request<{ token: string; administrador: Administrador }>('/api/v1/sessoes', { method: 'POST', body: { email, senha } }),
+    request<{ token: string; administrador: Administrador; aviso: string | null }>('/api/v1/sessoes', { method: 'POST', body: { email, senha } }),
   logout: (token: string) => request('/api/v1/sessoes', { method: 'DELETE', token }),
   painel: (token: string) =>
     request<{ administrador: Administrador; locais: PerfilLocal[] }>('/api/v1/administrador', { token }),
@@ -177,6 +181,12 @@ export const api = {
   editarOferta: (token: string, id: number, dados: object) =>
     request<Oferta>(`/api/v1/ofertas/${id}`, { method: 'PATCH', token, body: dados }),
   removerOferta: (token: string, id: number) => request<Oferta>(`/api/v1/ofertas/${id}`, { method: 'DELETE', token }),
+
+  // UC-090: eventos de uma sede (admin do local ou plataforma) ou todos (plataforma).
+  eventos: (token: string, localSedeId?: number) =>
+    request<PerfilLocal[]>(`/api/v1/eventos${localSedeId ? `?localSedeId=${localSedeId}` : ''}`, { token }),
+  criarEvento: (token: string, dados: object) =>
+    request<PerfilLocal>('/api/v1/eventos', { method: 'POST', token, body: dados }),
 
   criarEquipamento: (token: string, dados: object) =>
     request<PerfilLocal>('/api/v1/equipamentos', { method: 'POST', token, body: dados }),

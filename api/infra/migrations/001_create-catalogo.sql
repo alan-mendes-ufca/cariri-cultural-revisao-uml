@@ -28,9 +28,9 @@ CREATE TABLE locais (
   fonte_dados TEXT NOT NULL DEFAULT '',
   data_ultima_verificacao TEXT,
   estado TEXT NOT NULL DEFAULT 'PENDENTE' CHECK (estado IN ('PENDENTE', 'PUBLICADO', 'INATIVO', 'ARQUIVADO')),
-  categoria_id INTEGER NOT NULL REFERENCES categorias(id), -- classificado em (1)
 
-  -- administra: AdministradorEquipamento 1--1 / AdministradorEstabelecimento 1--1..*
+  -- administra: AdministradorEquipamento 0..1--0..* / AdministradorEstabelecimento 0..1--0..*.
+  -- Nulo enquanto o local não tem administrador (nasce assim no UC-034 e no UC-043).
   administrador_id INTEGER REFERENCES administradores(id),
 
   -- EquipamentoCultural
@@ -54,9 +54,33 @@ CREATE TABLE locais (
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
--- AdministradorEquipamento 1--1 EquipamentoCultural: um equipamento por administrador.
-CREATE UNIQUE INDEX locais_um_equipamento_por_admin
-  ON locais (administrador_id) WHERE tipo_local = 'EquipamentoCultural';
+-- sedia + {a sede não é um Evento} (CLS01). A FK só garante que a sede existe;
+-- o tipo da sede está em outra linha, o que um CHECK não consegue consultar,
+-- por isso a regra fica em gatilhos. Mesma regra de Evento.validateSede (UC-090 E3).
+CREATE TRIGGER locais_sede_nao_e_evento_insert
+BEFORE INSERT ON locais
+WHEN NEW.local_sede_id IS NOT NULL
+  AND (SELECT tipo_local FROM locais WHERE id = NEW.local_sede_id) = 'Evento'
+BEGIN
+  SELECT RAISE(ABORT, 'A sede não pode ser um Evento ({a sede não é um Evento}, CLS01).');
+END;
+
+CREATE TRIGGER locais_sede_nao_e_evento_update
+BEFORE UPDATE OF local_sede_id ON locais
+WHEN NEW.local_sede_id IS NOT NULL
+  AND (SELECT tipo_local FROM locais WHERE id = NEW.local_sede_id) = 'Evento'
+BEGIN
+  SELECT RAISE(ABORT, 'A sede não pode ser um Evento ({a sede não é um Evento}, CLS01).');
+END;
+
+-- classificado em: AbcLocal 0..* -- 1..* Categoria. Um local pode ter várias
+-- categorias (ex.: "Museu" e "Família"). O mínimo de uma é garantido pelo
+-- modelo (AbcLocal.validateRequired), já que o SQLite não expressa 1..* em DDL.
+CREATE TABLE locais_categorias (
+  local_id INTEGER NOT NULL REFERENCES locais(id) ON DELETE CASCADE,
+  categoria_id INTEGER NOT NULL REFERENCES categorias(id),
+  PRIMARY KEY (local_id, categoria_id)
+);
 
 -- RN-095: CNPJ não se repete entre estabelecimentos.
 CREATE UNIQUE INDEX locais_cnpj_unico

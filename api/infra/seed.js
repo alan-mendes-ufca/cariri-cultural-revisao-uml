@@ -17,7 +17,7 @@
 //   museu@cariri.test         AdministradorEquipamento    → Museu de Paleontologia
 //   gastronomia@cariri.test   AdministradorEstabelecimento → 3 restaurantes
 //   inativo@cariri.test       conta inativa (UC-038 E2)
-//   semvinculo@cariri.test    sem local vinculado (UC-038 E3)
+//   semvinculo@cariri.test    sem local vinculado (UC-038 A1)
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,7 @@ import {
   Categoria,
   EquipamentoCultural,
   EstabelecimentoGastronomico,
+  Evento,
   Oferta,
 } from "../models/index.js";
 import { dataIso } from "../models/HorarioFuncionamento.js";
@@ -52,13 +53,21 @@ function diasAPartirDeHoje(dias) {
   return dataIso(d);
 }
 
+// Data e hora ISO a partir de hoje: diasEHora(3, 19) = daqui a 3 dias, às 19h.
+function diasEHora(dias, hora) {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  d.setHours(hora, 0, 0, 0);
+  return d.toISOString();
+}
+
 const todosOsDias = (abertura, fechamento) =>
   [0, 1, 2, 3, 4, 5, 6].map((diaSemana) => ({ diaSemana, abertura, fechamento }));
 
 export async function seed() {
   // ---------- Categorias (RN-004) ----------
   const cat = {};
-  for (const nome of ["Museu", "Monumento", "Memorial", "Centro cultural", "Comida regional", "Churrascaria", "Bar e restaurante"]) {
+  for (const nome of ["Museu", "Monumento", "Memorial", "Centro cultural", "Comida regional", "Churrascaria", "Bar e restaurante", "Família", "Música", "Feira"]) {
     cat[nome] = Categoria.create({ nome });
   }
   Categoria.create({ nome: "Balada", aprovada: false }); // fora da taxonomia aprovada (UC-069 E1)
@@ -88,7 +97,7 @@ export async function seed() {
     palavrasChave: ["padre cícero", "horto", "estátua", "romaria", "mirante"],
     fonteDados: "Wikipédia; Diário do Nordeste (equipamentos turísticos do Cariri)",
     dataUltimaVerificacao: null,
-    categoriaId: cat["Monumento"].id,
+    categoriaIds: [cat["Monumento"].id],
     administradorId: admHorto.id,
     tipo: "Monumento",
     horarios: todosOsDias("06:00", "19:00"),
@@ -109,7 +118,7 @@ export async function seed() {
     regrasDoLocal: "Visitas em grupo precisam de agendamento prévio com a administração do museu.",
     fonteDados: "URCA, relatório da Pró-Reitoria de Extensão (2024); Diário do Nordeste",
     dataUltimaVerificacao: "2024-03-01",
-    categoriaId: cat["Museu"].id,
+    categoriaIds: [cat["Museu"].id, cat["Família"].id], // público tratado como categoria (1..*)
     administradorId: admMuseu.id,
     tipo: "Museu de paleontologia",
     horarios: [
@@ -131,7 +140,7 @@ export async function seed() {
     endereco: "Rua São Luiz, 96 - Centro",
     palavrasChave: ["artesanato", "xilogravura", "mestre noza", "escultura"],
     fonteDados: "Diário do Nordeste; O Povo (endereço divergente entre as fontes)",
-    categoriaId: cat["Centro cultural"].id,
+    categoriaIds: [cat["Centro cultural"].id],
     tipo: "Centro de artesanato",
     imagens: fotos("noza"),
   });
@@ -146,7 +155,7 @@ export async function seed() {
     palavrasChave: ["kariri", "memorial", "fundação casa grande", "arqueologia"],
     contato: "(88) 3546-1333",
     fonteDados: "CNN Brasil (horário 9h às 17h; dias da semana não informados)",
-    categoriaId: cat["Memorial"].id,
+    categoriaIds: [cat["Memorial"].id],
     tipo: "Memorial e fundação cultural",
     horarios: todosOsDias("09:00", "17:00"),
     imagens: fotos("casagrande"),
@@ -162,7 +171,7 @@ export async function seed() {
     endereco: "Praça do Cinquentenário, s/n",
     palavrasChave: ["padre cícero", "memorial", "acervo"],
     fonteDados: "O Povo; Diário do Nordeste (situação da reforma)",
-    categoriaId: cat["Memorial"].id,
+    categoriaIds: [cat["Memorial"].id],
     tipo: "Memorial",
     imagens: fotos("memorial"),
   });
@@ -205,7 +214,7 @@ export async function seed() {
     palavrasChave: ["comida regional", "self-service", "baião de dois", "almoço", "sertão"],
     contato: "(88) 3571-7676",
     fonteDados: fonteWanderlog,
-    categoriaId: cat["Comida regional"].id,
+    categoriaIds: [cat["Comida regional"].id],
     administradorId: admGastronomia.id,
     cardapio: "Comida regional em self-service (42 opções típicas)",
     faixaPrecos: "Preço acessível (segundo o Wanderlog)",
@@ -229,7 +238,7 @@ export async function seed() {
     palavrasChave: ["petiscos", "comida nordestina", "música ao vivo", "bar"],
     contato: "(88) 3571-4476",
     fonteDados: fonteWanderlog,
-    categoriaId: cat["Bar e restaurante"].id,
+    categoriaIds: [cat["Bar e restaurante"].id],
     administradorId: admGastronomia.id,
     cardapio: "Petiscos e pratos nordestinos",
     imagens: [pratos[1], pratos[5], pratos[6]],
@@ -243,7 +252,7 @@ export async function seed() {
     palavrasChave: ["churrasco", "comida nordestina", "sobremesas"],
     contato: "(88) 3512-1704",
     fonteDados: fonteWanderlog,
-    categoriaId: cat["Churrascaria"].id,
+    categoriaIds: [cat["Churrascaria"].id],
     administradorId: admGastronomia.id,
     cardapio: "Churrasco e pratos típicos nordestinos",
     imagens: [pratos[3], pratos[7], pratos[2]],
@@ -273,4 +282,63 @@ export async function seed() {
   });
   database.run("UPDATE ofertas SET fim_validade = ? WHERE id = ?", [diasAPartirDeHoje(-5), vencida.id]);
   Oferta.expireOverdue(new Date());
+
+  // ---------- Eventos de DEMONSTRAÇÃO (UC-090, UC-009, ST04) ----------
+  const avisoEvento = " (Evento fictício, só para demonstração do TP1.)";
+  const fonteEvento = "Evento fictício de demonstração (UC-090)";
+
+  // Sediado em um restaurante: aparece na agenda do perfil dele (UC-009).
+  Evento.create({
+    nome: "Forró pé de serra no Coisas do Sertão",
+    descricao: "Noite de forró com trio pé de serra durante o jantar." + avisoEvento,
+    cidade: "Juazeiro do Norte",
+    palavrasChave: ["forró", "música ao vivo", "pé de serra"],
+    fonteDados: fonteEvento,
+    categoriaIds: [cat["Música"].id],
+    inicio: diasEHora(3, 19),
+    fim: diasEHora(3, 23),
+    programacaoMusical: "Trio pé de serra, das 19h às 23h",
+    localSedeId: coisasDoSertao.id,
+  });
+
+  // Sem sede: acontece numa praça.
+  Evento.create({
+    nome: "Feira de Artesanato do Cariri",
+    descricao: "Feira ao ar livre com artesãos da região: couro, xilogravura e cerâmica." + avisoEvento,
+    cidade: "Juazeiro do Norte",
+    endereco: "Praça Padre Cícero, Centro",
+    palavrasChave: ["artesanato", "feira", "xilogravura"],
+    fonteDados: fonteEvento,
+    categoriaIds: [cat["Feira"].id, cat["Família"].id],
+    inicio: diasEHora(10, 8),
+    fim: diasEHora(12, 18),
+  });
+
+  // Sede inativa (Memorial): fica PENDENTE e fora da agenda (UC-009 E1).
+  Evento.create({
+    nome: "Sarau no Memorial",
+    descricao: "Leitura de cordel e música." + avisoEvento,
+    cidade: "Juazeiro do Norte",
+    palavrasChave: ["cordel", "sarau"],
+    fonteDados: fonteEvento,
+    categoriaIds: [cat["Música"].id],
+    inicio: diasEHora(5, 18),
+    fim: diasEHora(5, 21),
+    localSedeId: memorial.id,
+  });
+
+  // Já terminou: fica PUBLICADO aqui e é arquivado pelo middleware
+  // controller.expireEventos na primeira leitura do catálogo (RN-084).
+  const encerrado = Evento.create({
+    nome: "Show de São João no Coisas do Sertão",
+    descricao: "Exemplo de evento encerrado." + avisoEvento,
+    cidade: "Juazeiro do Norte",
+    palavrasChave: ["são joão", "quadrilha"],
+    fonteDados: fonteEvento,
+    categoriaIds: [cat["Música"].id],
+    inicio: diasEHora(1, 19),
+    fim: diasEHora(1, 23),
+    localSedeId: coisasDoSertao.id,
+  });
+  database.run("UPDATE locais SET inicio = ?, fim = ? WHERE id = ?", [diasEHora(-20, 19), diasEHora(-20, 23), encerrado.id]);
 }

@@ -20,6 +20,18 @@ export default class Categoria {
     return row ? new Categoria(row) : null;
   }
 
+  // classificado em (1..*): categorias de um local.
+  static findAllByLocalId(localId) {
+    return database
+      .all(
+        `SELECT c.* FROM categorias c
+         JOIN locais_categorias lc ON lc.categoria_id = c.id
+         WHERE lc.local_id = ? ORDER BY c.nome`,
+        [localId],
+      )
+      .map((row) => new Categoria(row));
+  }
+
   // UC-069 E1: valor fora do domínio aprovado. Rejeita a busca e indica os valores válidos.
   static validateApproved(nomes) {
     return nomes.map((nome) => {

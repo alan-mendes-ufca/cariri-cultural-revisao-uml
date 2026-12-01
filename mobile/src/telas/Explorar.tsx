@@ -1,21 +1,50 @@
-// UC-004 (pesquisar por termo) e UC-005 (filtrar por categoria), no layout da
-// tela "Exploração" do protótipo de IHC. O UC-069 (validação) roda na API;
-// a tela mostra o erro devolvido e mantém o resultado anterior.
+// UC-004 (pesquisar por termo) e UC-005 (filtrar por categoria), com UC-069 na API.
+// Quando não há busca ativa, exibe o catálogo publicado completo com filtro rápido
+// entre Todos, Cultura e Gastronomia, evitando tela vazia.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { api, Categoria, ResultadoBusca } from '../api';
-import { Aviso, CampoBusca, Carregando, Chip, MensagemErro, Tela } from '../componentes';
-import { useApp } from '../navegacao';
-import { espaco, fonte, tipo, useTema } from '../tema';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { api, Categoria, LocalResumo, ResultadoBusca } from '../api';
+import {
+  Aviso,
+  Botao,
+  CampoBusca,
+  Carregando,
+  Chip,
+  EstadoVazio,
+  Icone,
+  MensagemErro,
+  Tela,
+  TOPO_SEGURO,
+} from '../componentes';
+import { FiltroTipo, useApp } from '../navegacao';
+import { espaco, fonte, raio, tipo, useTema } from '../tema';
 import { iconeCategoria } from '../visual';
 import CartaoLocal from './CartaoLocal';
 
-export default function Explorar({ termoInicial = '', categoriaInicial }: { termoInicial?: string; categoriaInicial?: string }) {
-  const { ir } = useApp();
+const SUGESTOES_RAPIDAS = ['Padre Cícero', 'Fósseis', 'Baião de dois', 'Horto'];
+
+const ABAS_TIPO: { id: FiltroTipo; rotulo: string; icone: 'apps' | 'museum' | 'restaurant' }[] = [
+  { id: 'todos', rotulo: 'Todos', icone: 'apps' },
+  { id: 'cultura', rotulo: 'Cultura', icone: 'museum' },
+  { id: 'gastronomia', rotulo: 'Gastronomia', icone: 'restaurant' },
+];
+
+export default function Explorar({
+  termoInicial = '',
+  categoriaInicial,
+  tipoInicial = 'todos',
+}: {
+  termoInicial?: string;
+  categoriaInicial?: string;
+  tipoInicial?: FiltroTipo;
+}) {
+  const { ir, sessao, trocarAba } = useApp();
   const { cores } = useTema();
   const [termo, setTermo] = useState(termoInicial);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [selecionadas, setSelecionadas] = useState<string[]>(categoriaInicial ? [categoriaInicial] : []);
+  const [tipoFiltro, setTipoFiltro] = useState<FiltroTipo>(tipoInicial);
+  const [catalogo, setCatalogo] = useState<LocalResumo[] | null>(null);
   const [resultado, setResultado] = useState<ResultadoBusca | null>(null);
   const [erro, setErro] = useState<unknown>(null);
   const [carregando, setCarregando] = useState(false);
@@ -38,70 +67,276 @@ export default function Explorar({ termoInicial = '', categoriaInicial }: { term
 
   useEffect(() => {
     api.categorias().then(setCategorias).catch(setErro);
-    if (termoInicial.trim() || categoriaInicial) buscar(termoInicial, categoriaInicial ? [categoriaInicial] : []);
+    api.destaques().then(setCatalogo).catch(() => {});
+    if (termoInicial.trim() || categoriaInicial) {
+      buscar(termoInicial, categoriaInicial ? [categoriaInicial] : []);
+    }
   }, [buscar, termoInicial, categoriaInicial]);
 
   // UC-005 A1: alterar ou remover um filtro refaz a pesquisa.
-  function alternar(nome: string) {
-    const novas = selecionadas.includes(nome) ? selecionadas.filter((c) => c !== nome) : [...selecionadas, nome];
+  function alternarCategoria(nome: string) {
+    const novas = selecionadas.includes(nome)
+      ? selecionadas.filter((c) => c !== nome)
+      : [...selecionadas, nome];
     setSelecionadas(novas);
     if (termo.trim() || novas.length) buscar(termo, novas);
-    else setResultado(null);
+    else {
+      setResultado(null);
+      setErro(null);
+    }
   }
 
+  function limparFiltros() {
+    setTermo('');
+    setSelecionadas([]);
+    setResultado(null);
+    setErro(null);
+    setTipoFiltro('todos');
+  }
+
+  const catalogoFiltrado = (catalogo ?? []).filter((l) => {
+    if (tipoFiltro === 'cultura') return l.tipo_local === 'EquipamentoCultural';
+    if (tipoFiltro === 'gastronomia') return l.tipo_local === 'EstabelecimentoGastronomico';
+    return true;
+  });
+
+  const temBuscaAtiva = resultado !== null;
+
+  const cabecalhoFixo = (
+    <View
+      style={{
+        paddingTop: TOPO_SEGURO,
+        paddingBottom: 12,
+        paddingHorizontal: espaco.container,
+        backgroundColor: cores.surfaceContainerLowest,
+      }}
+    >
+      <View style={{ maxWidth: 720, width: '100%', alignSelf: 'center', gap: espaco.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco.sm }}>
+          <View>
+            <Text style={[tipo.headlineMd, { color: cores.onSurface, fontFamily: fonte.negrito }]}>
+              {sessao ? 'Catálogo público' : 'Explorar'}
+            </Text>
+            {sessao ? (
+              <Text style={[tipo.caption, { color: cores.onSurfaceVariant }]}>
+                Prévia do que visitantes encontram no guia
+              </Text>
+            ) : null}
+          </View>
+          {sessao ? (
+            <Botao
+              texto="Voltar ao painel"
+              icone="dashboard"
+              tipo="secundario"
+              compacto
+              onPress={() => trocarAba({ nome: 'painel' })}
+            />
+          ) : null}
+        </View>
+
+        <CampoBusca
+          valor={termo}
+          aoMudar={setTermo}
+          aoEnviar={() => buscar(termo, selecionadas)}
+          aoLimpar={() => {
+            if (selecionadas.length) buscar('', selecionadas);
+            else {
+              setResultado(null);
+              setErro(null);
+            }
+          }}
+        />
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: espaco.base, paddingVertical: 2 }}
+        >
+          {categorias.map((c) => (
+            <Chip
+              key={c.id}
+              texto={c.nome}
+              icone={iconeCategoria(c.nome)}
+              selecionado={selecionadas.includes(c.nome)}
+              compacto
+              onPress={() => alternarCategoria(c.nome)}
+            />
+          ))}
+        </ScrollView>
+      </View>
+    </View>
+  );
+
   return (
-    <Tela>
-      <CampoBusca valor={termo} aoMudar={setTermo} aoEnviar={() => buscar(termo, selecionadas)} />
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espaco.base }}>
-        {categorias.map((c) => (
-          <Chip
-            key={c.id}
-            texto={c.nome}
-            icone={iconeCategoria(c.nome)}
-            selecionado={selecionadas.includes(c.nome)}
-            onPress={() => alternar(c.nome)}
-          />
-        ))}
-      </ScrollView>
-
+    <Tela modo="aba" cabecalhoFixo={cabecalhoFixo}>
       <MensagemErro erro={erro} />
 
-      {!resultado && !carregando && !erro && (
-        <View style={{ gap: espaco.sm }}>
-          <Text style={[tipo.labelMd, { color: cores.primary }]}>Sugestões para você</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.base }}>
-            {['Padre Cícero', 'Fósseis', 'Baião de dois', 'Artesanato', 'Horto'].map((s) => (
-              <Chip
-                key={s}
-                texto={s}
-                suave
-                onPress={() => {
-                  setTermo(s);
-                  buscar(s, selecionadas);
-                }}
-              />
-            ))}
-          </View>
-        </View>
-      )}
+      {carregando ? <Carregando /> : null}
 
-      {carregando && <Carregando />}
-
-      {resultado && (
+      {/* Modo de busca / filtros ativos (UC-004 / UC-005) */}
+      {temBuscaAtiva ? (
         <View style={{ gap: espaco.stack }}>
-          <Text style={[tipo.caption, { color: cores.onSurfaceVariant, fontFamily: fonte.negrito, letterSpacing: 1.2 }]}>
-            {resultado.total} {resultado.total === 1 ? 'RESULTADO' : 'RESULTADOS'}
-          </Text>
-          {resultado.filtros_sem_resultado.length > 0 && (
-            <Aviso texto={`Nada encontrado para: ${resultado.filtros_sem_resultado.join(', ')}.`} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco.sm }}>
+            <Text
+              style={[
+                tipo.captionSm,
+                { color: cores.onSurfaceVariant, fontFamily: fonte.negrito, letterSpacing: 1 },
+              ]}
+            >
+              {resultado.total} {resultado.total === 1 ? 'RESULTADO' : 'RESULTADOS'}
+            </Text>
+            <Pressable onPress={limparFiltros} accessibilityRole="button" hitSlop={8}>
+              <Text style={[tipo.caption, { color: cores.primary, fontFamily: fonte.semi }]}>
+                Limpar filtros
+              </Text>
+            </Pressable>
+          </View>
+
+          {resultado.filtros_sem_resultado.length > 0 ? (
+            <Aviso texto={`Nenhum local encontrado para: ${resultado.filtros_sem_resultado.join(', ')}.`} />
+          ) : null}
+
+          {resultado.total === 0 ? (
+            <View style={{ gap: espaco.sm }}>
+              <EstadoVazio
+                icone="search-off"
+                titulo="Nenhum lugar encontrado"
+                descricao="Tente um termo diferente ou explore uma das categorias disponíveis abaixo."
+                acaoTexto="Ver todo o catálogo"
+                onAcao={limparFiltros}
+              />
+              {resultado.sugestoes.length > 0 ? (
+                <View style={{ gap: espaco.base }}>
+                  <Text style={[tipo.labelMd, { color: cores.onSurface }]}>Categorias sugeridas</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.base }}>
+                    {resultado.sugestoes.map((cat) => (
+                      <Chip
+                        key={cat}
+                        texto={cat}
+                        suave
+                        onPress={() => {
+                          setTermo('');
+                          setSelecionadas([cat]);
+                          buscar('', [cat]);
+                        }}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            resultado.resultados.map((local) => (
+              <CartaoLocal
+                key={local.id}
+                local={local}
+                onPress={() => ir({ nome: 'perfil', localId: local.id })}
+              />
+            ))
           )}
-          {resultado.total === 0 && resultado.sugestoes.length > 0 && (
-            <Aviso icone="lightbulb-outline" texto={`Tente outro termo ou uma destas categorias: ${resultado.sugestoes.join(', ')}.`} />
-          )}
-          {resultado.resultados.map((local) => (
-            <CartaoLocal key={local.id} local={local} onPress={() => ir({ nome: 'perfil', localId: local.id })} />
-          ))}
+        </View>
+      ) : (
+        /* Catálogo publicado inicial (sem busca ativa) */
+        <View style={{ gap: espaco.stack }}>
+          {/* Sugestões rápidas de pesquisa */}
+          <View style={{ gap: espaco.base }}>
+            <Text
+              style={[
+                tipo.captionSm,
+                { color: cores.onSurfaceVariant, fontFamily: fonte.negrito, letterSpacing: 1 },
+              ]}
+            >
+              BUSCAS POPULARES
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.base }}>
+              {SUGESTOES_RAPIDAS.map((s) => (
+                <Chip
+                  key={s}
+                  texto={s}
+                  suave
+                  compacto
+                  onPress={() => {
+                    setTermo(s);
+                    buscar(s, selecionadas);
+                  }}
+                />
+              ))}
+            </View>
+          </View>
+
+          {/* Segmento rápido: Todos · Cultura · Gastronomia */}
+          <View
+            style={{
+              flexDirection: 'row',
+              backgroundColor: cores.surfaceContainerLow,
+              borderRadius: raio.pilula,
+              padding: 4,
+              borderWidth: 1,
+              borderColor: cores.outlineVariant,
+            }}
+          >
+            {ABAS_TIPO.map((aba) => {
+              const ativa = tipoFiltro === aba.id;
+              return (
+                <Pressable
+                  key={aba.id}
+                  onPress={() => setTipoFiltro(aba.id)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: ativa }}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    paddingVertical: 8,
+                    borderRadius: raio.pilula,
+                    backgroundColor: ativa ? cores.surfaceContainerLowest : 'transparent',
+                  }}
+                >
+                  <Icone
+                    nome={aba.icone}
+                    tamanho={16}
+                    cor={ativa ? cores.primary : cores.onSurfaceVariant}
+                  />
+                  <Text
+                    style={[
+                      tipo.caption,
+                      {
+                        color: ativa ? cores.primary : cores.onSurfaceVariant,
+                        fontFamily: ativa ? fonte.negrito : fonte.medio,
+                      },
+                    ]}
+                  >
+                    {aba.rotulo}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {!catalogo && !erro ? <Carregando /> : null}
+
+          {catalogo ? (
+            <View style={{ gap: espaco.stack }}>
+              <Text
+                style={[
+                  tipo.captionSm,
+                  { color: cores.onSurfaceVariant, fontFamily: fonte.negrito, letterSpacing: 1 },
+                ]}
+              >
+                {catalogoFiltrado.length}{' '}
+                {catalogoFiltrado.length === 1 ? 'LOCAL PUBLICADO' : 'LOCAIS PUBLICADOS'}
+              </Text>
+              {catalogoFiltrado.map((local) => (
+                <CartaoLocal
+                  key={local.id}
+                  local={local}
+                  onPress={() => ir({ nome: 'perfil', localId: local.id })}
+                />
+              ))}
+            </View>
+          ) : null}
         </View>
       )}
     </Tela>

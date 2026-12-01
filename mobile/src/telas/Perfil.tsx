@@ -1,126 +1,364 @@
-// UC-006 / SEQ08 no layout de "Detalhes do Local" do protótipo de IHC:
-// foto de capa, folha arredondada com título, status "ABERTO AGORA",
-// grade de informações (horário, preços, acessibilidade, segurança) e "Sobre".
-import { useEffect, useState } from 'react';
-import { Image, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+// UC-006 / SEQ08: Detalhes do local em experiência imersiva sem barra inferior.
+// Galeria paginada com controles flutuantes (Voltar + Salvar), folha arredondada,
+// status de funcionamento, grade de informações, horários, atrações e ofertas.
+import { ComponentRef, useEffect, useRef, useState } from 'react';
+import {
+  Image,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { api, PerfilLocal } from '../api';
-import { Aviso, Botao, Carregando, Cartao, CartaoInfo, Etiqueta, Icone, MensagemErro, Tela } from '../componentes';
+import {
+  Aviso,
+  Botao,
+  BotaoIcone,
+  Carregando,
+  Cartao,
+  CartaoInfo,
+  Etiqueta,
+  Icone,
+  MensagemErro,
+  NomeIcone,
+  Tela,
+  TOPO_SEGURO,
+} from '../componentes';
 import { useApp } from '../navegacao';
 import { espaco, fonte, raio, tipo, useTema } from '../tema';
 import { dataBr, hojeIso, iconeCategoria } from '../visual';
 
-const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const reais = (v?: number | null) => (v === null || v === undefined ? null : v === 0 ? 'Gratuito' : `R$ ${v.toFixed(2).replace('.', ',')}`);
+const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const reais = (v?: number | null) =>
+  v === null || v === undefined ? null : v === 0 ? 'Gratuito' : `R$ ${v.toFixed(2).replace('.', ',')}`;
+
+function LinhaDetalhe({ icone, rotulo, texto }: { icone: NomeIcone; rotulo: string; texto?: string | null }) {
+  const { cores } = useTema();
+  if (!texto) return null;
+  return (
+    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingTop: 6 }}>
+      <View
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: 10,
+          backgroundColor: cores.surfaceContainerLow,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icone nome={icone} tamanho={16} cor={cores.primary} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[tipo.captionSm, { color: cores.onSurfaceVariant, fontFamily: fonte.negrito }]}>
+          {rotulo.toUpperCase()}
+        </Text>
+        <Text style={[tipo.bodyMd, { color: cores.onSurface }]}>{texto}</Text>
+      </View>
+    </View>
+  );
+}
 
 export default function Perfil({ localId }: { localId: number }) {
-  const { voltar } = useApp();
+  const { voltar, sessao, estaSalvo, alternarSalvo } = useApp();
   const { cores } = useTema();
   const { width } = useWindowDimensions();
   const [local, setLocal] = useState<PerfilLocal | null>(null);
   const [erro, setErro] = useState<unknown>(null);
+  const [fotoAtiva, setFotoAtiva] = useState(0);
+  const galeriaRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
+    setLocal(null);
+    setErro(null);
+    setFotoAtiva(0);
     api.perfil(localId).then(setLocal).catch(setErro);
   }, [localId]);
 
   if (erro) {
     return (
-      <Tela titulo="Perfil indisponível">
+      <Tela modo="interna" tituloCabecalho="Perfil indisponível">
         <MensagemErro erro={erro} />
         <Botao texto="Voltar" icone="arrow-back" tipo="contorno" onPress={voltar} />
       </Tela>
     );
   }
+
   if (!local) {
     return (
-      <Tela>
+      <Tela modo="interna" tituloCabecalho="Carregando local...">
         <Carregando />
       </Tela>
     );
   }
 
+  const salvo = estaSalvo(local.id);
+  const diaHoje = new Date().getDay();
   const hoje = hojeIso();
   const especialHoje = local.horarios.find((h) => h.excepcional && h.data === hoje);
-  // Horário de HOJE: o excepcional do dia (A1) ou o regular do dia da semana.
-  const regularHoje = local.horarios.find((h) => !h.excepcional && h.dia_semana === new Date().getDay());
+  const regularHoje = local.horarios.find((h) => !h.excepcional && h.dia_semana === diaHoje);
   const temRegular = local.horarios.some((h) => !h.excepcional);
+
   const horarioResumo =
     local.tipo_local === 'Evento' && local.inicio
       ? new Date(local.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
       : especialHoje
         ? especialHoje.abertura === especialHoje.fechamento
           ? 'Hoje: fechado'
-          : `Hoje: ${especialHoje.abertura} - ${especialHoje.fechamento}`
+          : `Hoje: ${especialHoje.abertura} – ${especialHoje.fechamento}`
         : regularHoje
-          ? `Hoje: ${regularHoje.abertura} - ${regularHoje.fechamento}`
+          ? `Hoje: ${regularHoje.abertura} – ${regularHoje.fechamento}`
           : temRegular
             ? 'Hoje: fechado'
             : null;
-  // Equipamento: valor de entrada. Estabelecimento: faixa de preços.
-  const preco = local.tipo_local === 'EstabelecimentoGastronomico' ? local.faixa_precos || null : reais(local.valor_entrada);
+
+  const preco =
+    local.tipo_local === 'EstabelecimentoGastronomico'
+      ? local.faixa_precos || null
+      : reais(local.valor_entrada);
+
+  const larguraGaleria = Math.min(width, 760);
+  const alturaGaleria = width > 640 ? 340 : 290;
+
+  const aoRolarGaleria = (ev: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const idx = Math.round(ev.nativeEvent.contentOffset.x / larguraGaleria);
+    if (idx !== fotoAtiva && idx >= 0 && idx < local.imagens.length) {
+      setFotoAtiva(idx);
+    }
+  };
+
+  const irParaFoto = (idx: number) => {
+    const alvo = Math.max(0, Math.min(idx, local.imagens.length - 1));
+    setFotoAtiva(alvo);
+    galeriaRef.current?.scrollTo({ x: alvo * larguraGaleria, animated: true });
+  };
+
+  const horariosPorDia = DIAS.map((nomeDia, diaIdx) => {
+    const faixas = local.horarios.filter((h) => !h.excepcional && h.dia_semana === diaIdx);
+    return { diaIdx, nomeDia, faixas };
+  }).filter((d) => d.faixas.length > 0);
 
   const capa = (
-    <View>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
-        {local.imagens.map((img) => (
-          // E3: se uma imagem falhar, as demais e o texto continuam visíveis.
-          <View key={img.id} style={{ width, height: 280 }}>
-            <Image
-              source={{ uri: img.url }}
-              style={{ width, height: 280, backgroundColor: cores.surfaceContainerHigh }}
-              accessibilityLabel={img.foto_real ? `Foto de ${local.nome}` : 'Imagem ilustrativa de prato típico'}
-            />
-            {!img.foto_real && (
-              <View style={{ position: 'absolute', top: 12, left: 12 }}>
-                <Etiqueta texto="Imagem ilustrativa" cor="#FFFFFF" fundo="rgba(0,0,0,0.55)" />
+    <View style={{ backgroundColor: cores.surfaceContainerHigh }}>
+      <View style={{ width: larguraGaleria, alignSelf: 'center', position: 'relative' }}>
+        {local.imagens.length > 0 ? (
+          <ScrollView
+            ref={galeriaRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={aoRolarGaleria}
+            onScroll={aoRolarGaleria}
+            scrollEventThrottle={32}
+          >
+            {local.imagens.map((img) => (
+              <View key={img.id} style={{ width: larguraGaleria, height: alturaGaleria }}>
+                <Image
+                  source={{ uri: img.url }}
+                  style={{ width: larguraGaleria, height: alturaGaleria, backgroundColor: cores.surfaceContainerHigh }}
+                  resizeMode="cover"
+                  accessibilityLabel={img.foto_real ? `Foto de ${local.nome}` : 'Imagem ilustrativa de prato típico'}
+                />
+                {!img.foto_real ? (
+                  <View style={{ position: 'absolute', bottom: 44, left: 16 }}>
+                    <Etiqueta texto="Imagem ilustrativa" cor="#FFFFFF" fundo="rgba(18, 12, 10, 0.68)" />
+                  </View>
+                ) : null}
+                {img.legenda ? (
+                  <Text
+                    style={[
+                      tipo.captionSm,
+                      {
+                        position: 'absolute',
+                        right: 14,
+                        bottom: 44,
+                        left: img.foto_real ? 14 : 168,
+                        color: 'rgba(255,255,255,0.9)',
+                        fontSize: 10,
+                        textAlign: 'right',
+                        textShadowColor: 'rgba(0,0,0,0.85)',
+                        textShadowRadius: 4,
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {img.legenda.replace('Imagem ilustrativa. ', '')}
+                  </Text>
+                ) : null}
               </View>
-            )}
-            {img.legenda ? (
-              <Text
-                style={[tipo.caption, { position: 'absolute', right: 8, bottom: 34, left: 8, color: '#FFFFFF', fontSize: 10, textAlign: 'right', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 }]}
-                numberOfLines={1}
+            ))}
+          </ScrollView>
+        ) : (
+          <View
+            style={{
+              width: larguraGaleria,
+              height: 220,
+              backgroundColor: cores.surfaceContainerHigh,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icone nome={iconeCategoria(local.categoria)} tamanho={42} cor={cores.outline} />
+          </View>
+        )}
+
+        {/* Controles flutuantes no topo da imagem */}
+        <View
+          style={{
+            position: 'absolute',
+            top: TOPO_SEGURO,
+            left: 16,
+            right: 16,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <BotaoIcone icone="arrow-back" label="Voltar" variante="flutuante" onPress={voltar} />
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {local.imagens.length > 1 ? (
+              <View
+                style={{
+                  backgroundColor: 'rgba(20, 16, 15, 0.6)',
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: raio.pilula,
+                }}
               >
-                {img.legenda.replace('Imagem ilustrativa. ', '')}
-              </Text>
+                <Text style={[tipo.captionSm, { color: '#FFFFFF' }]}>
+                  {fotoAtiva + 1} / {local.imagens.length}
+                </Text>
+              </View>
+            ) : null}
+
+            {!sessao ? (
+              <BotaoIcone
+                icone={salvo ? 'bookmark' : 'bookmark-border'}
+                label={salvo ? 'Remover dos salvos' : 'Salvar local'}
+                variante="flutuante"
+                corIcone={salvo ? '#FFD6D6' : '#FFFFFF'}
+                onPress={() => alternarSalvo(local)}
+              />
             ) : null}
           </View>
-        ))}
-      </ScrollView>
-      {local.imagens.length > 0 && (
+        </View>
+
+        {/* Indicadores de página da galeria (clicáveis no web e touch) */}
+        {local.imagens.length > 1 ? (
+          <>
+            {fotoAtiva > 0 ? (
+              <View style={{ position: 'absolute', left: 12, top: alturaGaleria / 2 - 20 }}>
+                <BotaoIcone
+                  icone="chevron-left"
+                  label="Foto anterior"
+                  variante="flutuante"
+                  onPress={() => irParaFoto(fotoAtiva - 1)}
+                />
+              </View>
+            ) : null}
+            {fotoAtiva < local.imagens.length - 1 ? (
+              <View style={{ position: 'absolute', right: 12, top: alturaGaleria / 2 - 20 }}>
+                <BotaoIcone
+                  icone="chevron-right"
+                  label="Próxima foto"
+                  variante="flutuante"
+                  onPress={() => irParaFoto(fotoAtiva + 1)}
+                />
+              </View>
+            ) : null}
+            <View
+              style={{
+                position: 'absolute',
+                bottom: 34,
+                left: 0,
+                right: 0,
+                flexDirection: 'row',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+            >
+              {local.imagens.map((img, i) => (
+                <Pressable
+                  key={img.id}
+                  onPress={() => irParaFoto(i)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver foto ${i + 1}`}
+                  hitSlop={8}
+                  style={{
+                    width: i === fotoAtiva ? 18 : 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: i === fotoAtiva ? '#FFFFFF' : 'rgba(255,255,255,0.48)',
+                  }}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
+      </View>
+
+      {/* Folha arredondada de transição para o conteúdo */}
       <View
         style={{
-          marginTop: -28,
-          height: 28,
+          marginTop: -24,
+          height: 24,
           borderTopLeftRadius: raio.folha,
           borderTopRightRadius: raio.folha,
           backgroundColor: cores.background,
+          maxWidth: 760,
+          width: '100%',
+          alignSelf: 'center',
         }}
       />
-      )}
     </View>
   );
 
   return (
-    <Tela topo={capa}>
-      <View style={{ gap: espaco.base }}>
+    <Tela modo="imersiva" topo={capa}>
+      {/* Identificação principal e status */}
+      <View style={{ gap: espaco.sm, marginTop: -8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          {local.categoria ? (
+            <Etiqueta
+              texto={local.categoria}
+              cor={cores.onSecondaryFixed}
+              fundo={cores.secondaryFixed}
+            />
+          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Icone nome="location-on" tamanho={15} cor={cores.primary} />
+            <Text style={[tipo.caption, { color: cores.onSurfaceVariant, fontFamily: fonte.semi }]}>
+              {local.cidade}, CE
+            </Text>
+          </View>
+        </View>
+
         <Text style={[tipo.headlineLg, { color: cores.onSurface }]} accessibilityRole="header">
           {local.nome}
         </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Icone nome={iconeCategoria(local.categoria)} tamanho={16} cor={cores.primary} />
-            <Text style={[tipo.labelMd, { color: cores.onSurfaceVariant }]}>{local.categoria}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: local.aberto_agora ? cores.sucesso : cores.outline }} />
-            <Text style={[tipo.labelMd, { color: local.aberto_agora ? cores.sucesso : cores.onSurfaceVariant, fontFamily: fonte.negrito }]}>
-              {local.aberto_agora ? 'ABERTO AGORA' : 'FECHADO AGORA'}
-            </Text>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Icone nome="location-on" tamanho={16} cor={cores.primary} />
-            <Text style={[tipo.labelMd, { color: cores.onSurfaceVariant }]}>{local.cidade}, CE</Text>
-          </View>
+
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: espaco.sm,
+            paddingTop: 2,
+          }}
+        >
+          <Etiqueta
+            texto={local.aberto_agora ? 'Aberto agora' : 'Fechado agora'}
+            cor={local.aberto_agora ? cores.sucesso : cores.onSurfaceVariant}
+            fundo={local.aberto_agora ? cores.sucessoContainer : cores.surfaceContainerHigh}
+            ponto={local.aberto_agora ? cores.sucesso : cores.outline}
+          />
+          {horarioResumo ? (
+            <Text style={[tipo.caption, { color: cores.onSurfaceVariant }]}>{horarioResumo}</Text>
+          ) : null}
         </View>
       </View>
 
@@ -129,6 +367,7 @@ export default function Perfil({ localId }: { localId: number }) {
       ) : null}
       {local.alerta_procedencia ? <Aviso icone="warning-amber" texto={local.alerta_procedencia} /> : null}
 
+      {/* Grade de informações rápidas */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm }}>
         <CartaoInfo icone="schedule" rotulo={local.tipo_local === 'Evento' ? 'Quando' : 'Horário'} valor={horarioResumo} />
         <CartaoInfo icone="payments" rotulo="Preços" valor={preco} />
@@ -140,71 +379,123 @@ export default function Perfil({ localId }: { localId: number }) {
         <CartaoInfo icone="call" rotulo="Contato" valor={local.contato} />
       </View>
 
-      <Text style={[tipo.headlineMd, { color: cores.onSurface }]}>Sobre</Text>
-      <Cartao>
-        <Text style={[tipo.bodyLg, { color: cores.onSurface }]}>{local.descricao}</Text>
-        {local.endereco ? (
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: espaco.base }}>
-            <Icone nome="place" tamanho={18} cor={cores.primary} />
-            <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant, flex: 1 }]}>{local.endereco}</Text>
-          </View>
-        ) : null}
-        {local.regras_do_local ? <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant }]}>Regras: {local.regras_do_local}</Text> : null}
-        {local.servicos_disponiveis ? <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant }]}>Serviços: {local.servicos_disponiveis}</Text> : null}
-        {local.cardapio ? <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant }]}>Cardápio: {local.cardapio}</Text> : null}
-        {local.programacao_musical ? (
-          <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant }]}>Programação: {local.programacao_musical}</Text>
-        ) : null}
-      </Cartao>
-
-      {local.tipo_local !== 'Evento' && local.horarios.some((h) => !h.excepcional) && (
-        <Cartao>
-          <Text style={[tipo.labelMd, { color: cores.onSurface }]}>Horários de funcionamento</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.base }}>
-            {local.horarios
-              .filter((h) => !h.excepcional)
-              .map((h, i) => (
-                <Etiqueta key={i} texto={`${DIAS[h.dia_semana ?? 0]} ${h.abertura}-${h.fechamento}`} />
-              ))}
-          </View>
+      {/* Sobre e detalhes estruturados */}
+      <View style={{ gap: espaco.sm }}>
+        <Text style={[tipo.headlineMd, { color: cores.onSurface }]}>Sobre o local</Text>
+        <Cartao estilo={{ gap: espaco.sm }}>
+          <Text style={[tipo.bodyLg, { color: cores.onSurface }]}>{local.descricao}</Text>
+          <LinhaDetalhe icone="place" rotulo="Endereço" texto={local.endereco} />
+          <LinhaDetalhe icone="restaurant-menu" rotulo="Cardápio" texto={local.cardapio} />
+          <LinhaDetalhe icone="music-note" rotulo="Programação" texto={local.programacao_musical} />
+          <LinhaDetalhe icone="room-service" rotulo="Serviços" texto={local.servicos_disponiveis} />
+          <LinhaDetalhe icone="rule" rotulo="Regras de visitação" texto={local.regras_do_local} />
         </Cartao>
-      )}
+      </View>
 
-      {local.atracoes && local.atracoes.length > 0 && (
+      {/* Horários da semana */}
+      {local.tipo_local !== 'Evento' && horariosPorDia.length > 0 ? (
+        <View style={{ gap: espaco.sm }}>
+          <Text style={[tipo.headlineMd, { color: cores.onSurface }]}>Horários de funcionamento</Text>
+          <Cartao estilo={{ padding: 0, overflow: 'hidden', gap: 0 }}>
+            {horariosPorDia.map((item, idx) => {
+              const ehHoje = item.diaIdx === diaHoje;
+              return (
+                <View
+                  key={item.diaIdx}
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    paddingHorizontal: espaco.margem,
+                    paddingVertical: 12,
+                    backgroundColor: ehHoje ? cores.secondaryFixed : 'transparent',
+                    borderBottomWidth: idx === horariosPorDia.length - 1 ? 0 : 1,
+                    borderBottomColor: cores.outlineVariant,
+                  }}
+                >
+                  <Text
+                    style={[
+                      tipo.labelMd,
+                      {
+                        color: ehHoje ? cores.primary : cores.onSurface,
+                        fontFamily: ehHoje ? fonte.negrito : fonte.medio,
+                      },
+                    ]}
+                  >
+                    {item.nomeDia}
+                    {ehHoje ? ' (hoje)' : ''}
+                  </Text>
+                  <Text
+                    style={[
+                      tipo.bodyMd,
+                      {
+                        color: ehHoje ? cores.onSecondaryFixed : cores.onSurfaceVariant,
+                        fontFamily: ehHoje ? fonte.semi : fonte.regular,
+                      },
+                    ]}
+                  >
+                    {item.faixas.map((f) => `${f.abertura} – ${f.fechamento}`).join(' · ')}
+                  </Text>
+                </View>
+              );
+            })}
+          </Cartao>
+        </View>
+      ) : null}
+
+      {/* Atrações */}
+      {local.atracoes && local.atracoes.length > 0 ? (
         <View style={{ gap: espaco.sm }}>
           <Text style={[tipo.headlineMd, { color: cores.onSurface }]}>Atrações</Text>
           {local.atracoes.map((a) => (
-            <Cartao key={a.id}>
-              <Text style={[tipo.labelMd, { color: cores.primary, fontSize: 16 }]}>{a.titulo}</Text>
+            <Cartao key={a.id} estilo={{ gap: 6 }}>
+              <Text style={[tipo.titleMd, { color: cores.onSurface }]}>{a.titulo}</Text>
               <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant }]}>{a.descricao}</Text>
               {a.horarios_visitacao ? (
-                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                  <Icone nome="schedule" tamanho={16} cor={cores.onSurfaceVariant} />
+                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 4 }}>
+                  <Icone nome="schedule" tamanho={15} cor={cores.primary} />
                   <Text style={[tipo.caption, { color: cores.onSurfaceVariant }]}>{a.horarios_visitacao}</Text>
                 </View>
               ) : null}
             </Cartao>
           ))}
         </View>
-      )}
+      ) : null}
 
-      {local.ofertas && local.ofertas.length > 0 && (
+      {/* Ofertas */}
+      {local.ofertas && local.ofertas.length > 0 ? (
         <View style={{ gap: espaco.sm }}>
-          <Text style={[tipo.headlineMd, { color: cores.onSurface }]}>Ofertas</Text>
+          <Text style={[tipo.headlineMd, { color: cores.onSurface }]}>Ofertas vigentes</Text>
           {local.ofertas.map((o) => (
-            <Cartao key={o.id} estilo={{ borderLeftWidth: 4, borderLeftColor: cores.primary }}>
-              <Text style={[tipo.labelMd, { color: cores.primary, fontSize: 16 }]}>{o.titulo}</Text>
+            <Cartao key={o.id} estilo={{ borderLeftWidth: 4, borderLeftColor: cores.primary, gap: 6 }}>
+              <Text style={[tipo.titleMd, { color: cores.onSurface }]}>{o.titulo}</Text>
               <Text style={[tipo.bodyMd, { color: cores.onSurfaceVariant }]}>{o.descricao}</Text>
-              <Etiqueta texto={`Válida até ${dataBr(o.fim_validade)}`} />
+              <View style={{ marginTop: 4 }}>
+                <Etiqueta
+                  texto={`Válida até ${dataBr(o.fim_validade)}`}
+                  cor={cores.onSecondaryFixed}
+                  fundo={cores.secondaryFixed}
+                />
+              </View>
             </Cartao>
           ))}
         </View>
-      )}
+      ) : null}
 
-      <Text style={[tipo.caption, { color: cores.onSurfaceVariant }]}>
-        Fonte: {local.fonte_dados || 'não informada'}
-        {local.data_ultima_verificacao ? ` · verificado em ${dataBr(local.data_ultima_verificacao)}` : ''}
-      </Text>
+      {/* Rodapé de procedência */}
+      <View
+        style={{
+          paddingTop: espaco.base,
+          borderTopWidth: 1,
+          borderTopColor: cores.outlineVariant,
+          gap: 4,
+        }}
+      >
+        <Text style={[tipo.caption, { color: cores.onSurfaceVariant }]}>
+          Fonte dos dados: {local.fonte_dados || 'não informada'}
+          {local.data_ultima_verificacao ? ` · verificado em ${dataBr(local.data_ultima_verificacao)}` : ''}
+        </Text>
+      </View>
     </Tela>
   );
 }

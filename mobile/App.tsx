@@ -7,7 +7,7 @@ import {
 } from '@expo-google-fonts/montserrat';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
-import { ProvedorApp, useApp } from './src/navegacao';
+import { ProvedorApp, Rota, useApp } from './src/navegacao';
 import { ProvedorTema, useTema } from './src/tema';
 import Atracoes from './src/telas/Atracoes';
 import Conta from './src/telas/Conta';
@@ -20,24 +20,31 @@ import Login from './src/telas/Login';
 import Ofertas from './src/telas/Ofertas';
 import Painel from './src/telas/Painel';
 import Perfil from './src/telas/Perfil';
+import Salvos from './src/telas/Salvos';
 import Sobre from './src/telas/Sobre';
 
-function Roteador() {
-  const { rota, profundidade } = useApp();
+function renderizarRota(rota: Rota) {
   switch (rota.nome) {
     case 'inicio':
       return <Inicio />;
     case 'explorar':
-      // key: ao trocar de aba ou de filtro inicial, a tela recomeça do zero
-      return <Explorar key={`${rota.termo ?? ''}|${rota.categoria ?? ''}|${profundidade}`} termoInicial={rota.termo} categoriaInicial={rota.categoria} />;
+      return (
+        <Explorar
+          termoInicial={rota.termo}
+          categoriaInicial={rota.categoria}
+          tipoInicial={rota.tipoFiltro}
+        />
+      );
+    case 'salvos':
+      return <Salvos />;
+    case 'conta':
+      return <Conta />;
     case 'perfil':
       return <Perfil localId={rota.localId} />;
     case 'login':
       return <Login />;
     case 'painel':
       return <Painel />;
-    case 'conta':
-      return <Conta />;
     case 'atracoes':
       return <Atracoes equipamento={rota.equipamento} />;
     case 'formAtracao':
@@ -53,6 +60,25 @@ function Roteador() {
   }
 }
 
+// Mantém as telas anteriores da pilha montadas (ocultas com display: none)
+// para preservar filtros, busca e rolagem ao voltar de um detalhe.
+function Roteador() {
+  const { pilha } = useApp();
+  const topo = pilha.length - 1;
+  return (
+    <View style={{ flex: 1 }}>
+      {pilha.map((quadro, idx) => (
+        <View
+          key={quadro.chave}
+          style={{ flex: 1, display: idx === topo ? 'flex' : 'none' }}
+        >
+          {renderizarRota(quadro.rota)}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function BarraDeStatus() {
   const { escuro } = useTema();
   return <StatusBar style={escuro ? 'light' : 'dark'} />;
@@ -66,7 +92,6 @@ export default function App() {
     Montserrat_700Bold,
   });
 
-  // Se a fonte falhar, segue com a fonte do sistema em vez de travar no carregamento.
   if (!fontesCarregadas && !erroFontes) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>

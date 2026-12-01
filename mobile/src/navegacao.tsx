@@ -1,16 +1,22 @@
-// Navegação em pilha simples (sem biblioteca extra) e a sessão administrativa.
-// As abas da barra inferior seguem o protótipo de IHC: explorador (Início,
-// Explorar, Gestor) e gestor (Painel, Novo, Perfil).
+// Navegação em pilha com preservação de telas anteriores, sessão administrativa
+// e lista de locais salvos pelo visitante.
+// Separação de modos:
+// - Visitante: Início, Explorar, Salvos, Conta (login do gestor entra por Conta → Login).
+// - Gestor autenticado: Painel, Novo (plataforma), Catálogo, Conta.
 import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
-import type { Administrador, Atracao, Oferta, PerfilLocal } from './api';
+import { Platform } from 'react-native';
+import type { Administrador, Atracao, LocalResumo, Oferta, PerfilLocal } from './api';
+
+export type FiltroTipo = 'todos' | 'cultura' | 'gastronomia';
 
 export type Rota =
   | { nome: 'inicio' }
-  | { nome: 'explorar'; termo?: string; categoria?: string }
+  | { nome: 'explorar'; termo?: string; categoria?: string; tipoFiltro?: FiltroTipo }
+  | { nome: 'salvos' }
+  | { nome: 'conta' }
   | { nome: 'perfil'; localId: number }
   | { nome: 'login' }
   | { nome: 'painel' }
-  | { nome: 'conta' }
   | { nome: 'atracoes'; equipamento: PerfilLocal }
   | { nome: 'formAtracao'; equipamento: PerfilLocal; atracao?: Atracao }
   | { nome: 'ofertas'; estabelecimento: PerfilLocal }
@@ -18,48 +24,108 @@ export type Rota =
   | { nome: 'formEquipamento' }
   | { nome: 'sobre' };
 
+export interface QuadroPilha {
+  chave: string;
+  rota: Rota;
+}
+
 interface Sessao {
   token: string;
   administrador: Administrador;
 }
 
 interface ContextoApp {
+  pilha: QuadroPilha[];
   rota: Rota;
   ir: (rota: Rota) => void;
   voltar: () => void;
   trocarAba: (rota: Rota) => void;
   podeVoltar: boolean;
-  profundidade: string; // muda a cada troca de aba ou nova tela, para remontar telas iguais
+  profundidade: string;
   sessao: Sessao | null;
   entrar: (sessao: Sessao) => void;
   sair: () => void;
+  salvos: LocalResumo[];
+  estaSalvo: (localId: number) => boolean;
+  alternarSalvo: (local: LocalResumo) => void;
+}
+
+const CHAVE_SALVOS = 'cariri_salvos_v1';
+
+function lerSalvosIniciais(): LocalResumo[] {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return [];
+  try {
+    const bruto = window.localStorage.getItem(CHAVE_SALVOS);
+    const parsed = bruto ? JSON.parse(bruto) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function gravarSalvos(lista: LocalResumo[]) {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CHAVE_SALVOS, JSON.stringify(lista));
+  } catch {
+    // ignora indisponibilidade de storage
+  }
 }
 
 const Contexto = createContext<ContextoApp | null>(null);
 
+let proximoIdQuadro = 1;
+const criarQuadro = (rota: Rota): QuadroPilha => ({
+  chave: `${rota.nome}-${proximoIdQuadro++}`,
+  rota,
+});
+
 export function ProvedorApp({ children }: { children: ReactNode }) {
-  const [pilha, setPilha] = useState<Rota[]>([{ nome: 'inicio' }]);
+  const [pilha, setPilha] = useState<QuadroPilha[]>(() => [criarQuadro({ nome: 'inicio' })]);
   const [sessao, setSessao] = useState<Sessao | null>(null);
   const [geracao, setGeracao] = useState(0);
+  const [salvos, setSalvos] = useState<LocalResumo[]>(lerSalvosIniciais);
 
-  const ir = useCallback((rota: Rota) => setPilha((p) => [...p, rota]), []);
-  const voltar = useCallback(() => setPilha((p) => (p.length > 1 ? p.slice(0, -1) : p)), []);
+  const ir = useCallback((rota: Rota) => {
+    setPilha((p) => [...p, criarQuadro(rota)]);
+  }, []);
+
+  const voltar = useCallback(() => {
+    setPilha((p) => (p.length > 1 ? p.slice(0, -1) : p));
+  }, []);
+
   const trocarAba = useCallback((rota: Rota) => {
-    setPilha([rota]);
+    setPilha([criarQuadro(rota)]);
     setGeracao((g) => g + 1);
   }, []);
+
   const entrar = useCallback((s: Sessao) => {
     setSessao(s);
-    setPilha([{ nome: 'painel' }]);
+    setPilha([criarQuadro({ nome: 'painel' })]);
+    setGeracao((g) => g + 1);
   }, []);
+
   const sair = useCallback(() => {
     setSessao(null);
-    setPilha([{ nome: 'inicio' }]);
+    setPilha([criarQuadro({ nome: 'inicio' })]);
+    setGeracao((g) => g + 1);
+  }, []);
+
+  const estaSalvo = useCallback((localId: number) => salvos.some((s) => s.id === localId), [salvos]);
+
+  const alternarSalvo = useCallback((local: LocalResumo) => {
+    setSalvos((atuais) => {
+      const existe = atuais.some((s) => s.id === local.id);
+      const proximos = existe ? atuais.filter((s) => s.id !== local.id) : [local, ...atuais];
+      gravarSalvos(proximos);
+      return proximos;
+    });
   }, []);
 
   const valor = useMemo(
     () => ({
-      rota: pilha[pilha.length - 1],
+      pilha,
+      rota: pilha[pilha.length - 1].rota,
       ir,
       voltar,
       trocarAba,
@@ -68,9 +134,13 @@ export function ProvedorApp({ children }: { children: ReactNode }) {
       sessao,
       entrar,
       sair,
+      salvos,
+      estaSalvo,
+      alternarSalvo,
     }),
-    [pilha, geracao, ir, voltar, trocarAba, sessao, entrar, sair],
+    [pilha, geracao, ir, voltar, trocarAba, sessao, entrar, sair, salvos, estaSalvo, alternarSalvo],
   );
+
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 

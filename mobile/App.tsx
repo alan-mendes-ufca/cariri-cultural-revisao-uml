@@ -20,6 +20,7 @@ import Login from './src/telas/Login';
 import Ofertas from './src/telas/Ofertas';
 import Painel from './src/telas/Painel';
 import Perfil from './src/telas/Perfil';
+import Sobre from './src/telas/Sobre';
 
 function Roteador() {
   const { rota, profundidade } = useApp();
@@ -47,6 +48,8 @@ function Roteador() {
       return <FormOferta estabelecimento={rota.estabelecimento} oferta={rota.oferta} />;
     case 'formEquipamento':
       return <FormEquipamento />;
+    case 'sobre':
+      return <Sobre />;
   }
 }
 

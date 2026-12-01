@@ -15,7 +15,8 @@ export type Rota =
   | { nome: 'formAtracao'; equipamento: PerfilLocal; atracao?: Atracao }
   | { nome: 'ofertas'; estabelecimento: PerfilLocal }
   | { nome: 'formOferta'; estabelecimento: PerfilLocal; oferta?: Oferta }
-  | { nome: 'formEquipamento' };
+  | { nome: 'formEquipamento' }
+  | { nome: 'sobre' };
 
 interface Sessao {
   token: string;

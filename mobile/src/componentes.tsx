@@ -2,7 +2,7 @@
 // a marca em vermelho, alternância de tema, barra de navegação inferior,
 // chips em pílula, campos preenchidos e cartões com sombra leve.
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { ComponentProps, ReactNode, useMemo } from 'react';
+import { ComponentProps, ReactNode, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -75,6 +75,7 @@ function Cabecalho() {
   const { podeVoltar, voltar } = useApp();
   const { cores } = useTema();
   const e = useEstilos();
+  const [menuAberto, setMenuAberto] = useState(false);
   return (
     <View style={e.cabecalho}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.sm }}>
@@ -83,12 +84,113 @@ function Cabecalho() {
             <Icone nome="arrow-back" cor={cores.primary} />
           </Pressable>
         ) : (
-          <Icone nome="menu" cor={cores.primary} />
+          <Pressable onPress={() => setMenuAberto(true)} accessibilityRole="button" accessibilityLabel="Abrir menu" hitSlop={12}>
+            <Icone nome="menu" cor={cores.primary} />
+          </Pressable>
         )}
         <Text style={e.marca}>Cariri Cultural</Text>
       </View>
       <AlternarTema />
+      <MenuLateral aberto={menuAberto} fechar={() => setMenuAberto(false)} />
     </View>
+  );
+}
+
+// Menu lateral (gaveta) aberto pelo ícone ☰ do cabeçalho.
+function MenuLateral({ aberto, fechar }: { aberto: boolean; fechar: () => void }) {
+  const { trocarAba, sessao, sair, rota } = useApp();
+  const { cores, escuro, alternar } = useTema();
+  const itens: { rotulo: string; icone: NomeIcone; rota: Rota }[] = sessao
+    ? [
+        { rotulo: 'Painel do gestor', icone: 'dashboard', rota: { nome: 'painel' } },
+        ...(sessao.administrador.perfil === 'AdministradorPlataforma'
+          ? [{ rotulo: 'Novo equipamento cultural', icone: 'add-business' as NomeIcone, rota: { nome: 'formEquipamento' } as Rota }]
+          : []),
+        { rotulo: 'Explorar o Cariri', icone: 'explore', rota: { nome: 'explorar' } },
+        { rotulo: 'Minha conta', icone: 'person', rota: { nome: 'conta' } },
+      ]
+    : [
+        { rotulo: 'Início', icone: 'home', rota: { nome: 'inicio' } },
+        { rotulo: 'Explorar o Cariri', icone: 'explore', rota: { nome: 'explorar' } },
+        { rotulo: 'Área do gestor', icone: 'storefront', rota: { nome: 'login' } },
+      ];
+  const abrir = (r: Rota) => {
+    fechar();
+    trocarAba(r);
+  };
+  return (
+    <Modal transparent visible={aberto} animationType="fade" onRequestClose={fechar}>
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <View
+          style={{
+            width: 290,
+            maxWidth: '85%',
+            backgroundColor: cores.surfaceContainerLowest,
+            paddingTop: Platform.OS === 'web' ? 20 : 56,
+            paddingHorizontal: espaco.margem,
+            gap: 4,
+            ...sombra(16),
+          }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: espaco.stack }}>
+            <Text style={[tipo.headlineMd, { color: cores.primary, fontFamily: fonte.negrito }]}>Cariri Cultural</Text>
+            <Pressable onPress={fechar} accessibilityRole="button" accessibilityLabel="Fechar menu" hitSlop={12}>
+              <Icone nome="close" cor={cores.onSurfaceVariant} />
+            </Pressable>
+          </View>
+          {sessao ? (
+            <Text style={[tipo.caption, { color: cores.onSurfaceVariant, marginBottom: espaco.base }]}>
+              Conectado como {sessao.administrador.nome}
+            </Text>
+          ) : null}
+          {itens.map((item) => {
+            const ativo = item.rota.nome === rota.nome;
+            return (
+              <Pressable
+                key={item.rotulo}
+                onPress={() => abrir(item.rota)}
+                accessibilityRole="menuitem"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: espaco.sm,
+                  paddingVertical: 12,
+                  paddingHorizontal: espaco.sm,
+                  borderRadius: raio.pilula,
+                  backgroundColor: ativo ? cores.secondaryFixed : 'transparent',
+                }}
+              >
+                <Icone nome={item.icone} cor={ativo ? cores.primary : cores.onSurfaceVariant} />
+                <Text style={[tipo.labelMd, { color: ativo ? cores.primary : cores.onSurface }]}>{item.rotulo}</Text>
+              </Pressable>
+            );
+          })}
+          <View style={{ height: 1, backgroundColor: cores.outlineVariant, marginVertical: espaco.sm }} />
+          <Pressable onPress={alternar} accessibilityRole="switch" accessibilityState={{ checked: escuro }} style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.sm, paddingVertical: 12, paddingHorizontal: espaco.sm }}>
+            <Icone nome={escuro ? 'light-mode' : 'dark-mode'} cor={cores.onSurfaceVariant} />
+            <Text style={[tipo.labelMd, { color: cores.onSurface }]}>{escuro ? 'Tema claro' : 'Tema escuro'}</Text>
+          </Pressable>
+          <Pressable onPress={() => abrir({ nome: 'sobre' })} accessibilityRole="menuitem" style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.sm, paddingVertical: 12, paddingHorizontal: espaco.sm }}>
+            <Icone nome="info-outline" cor={cores.onSurfaceVariant} />
+            <Text style={[tipo.labelMd, { color: cores.onSurface }]}>Sobre os dados e fotos</Text>
+          </Pressable>
+          {sessao ? (
+            <Pressable
+              onPress={() => {
+                fechar();
+                sair();
+              }}
+              accessibilityRole="menuitem"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.sm, paddingVertical: 12, paddingHorizontal: espaco.sm }}
+            >
+              <Icone nome="logout" cor={cores.primary} />
+              <Text style={[tipo.labelMd, { color: cores.primary }]}>Sair</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <Pressable style={{ flex: 1, backgroundColor: cores.scrim }} onPress={fechar} accessibilityLabel="Fechar menu" />
+      </View>
+    </Modal>
   );
 }
 

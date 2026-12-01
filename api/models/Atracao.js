@@ -123,7 +123,6 @@ export default class Atracao {
     if (!this.horariosVisitacao?.trim()) faltando.push("horários de visitação");
     if (!this.localizacao?.trim()) faltando.push("localização");
     if (!this.contato?.trim()) faltando.push("contato");
-    if (!this.acessibilidade?.trim()) faltando.push("acessibilidade");
     return faltando;
   }
 

@@ -41,7 +41,18 @@ cd api && npm test
 
 Ficam em [`api/infra/seed.js`](api/infra/seed.js), com a senha na constante `SENHA_TESTE`. Há uma conta por perfil
 (plataforma, equipamento, estabelecimento), uma conta inativa (UC-038 E2) e uma sem vínculo (UC-038 E3).
-Os locais do seed são fictícios.
+
+### Dados do seed
+
+Os **locais são reais** (Estátua do Padre Cícero no Horto, Museu de Paleontologia de Santana do Cariri, Centro de Cultura
+Mestre Noza, Fundação Casa Grande, Memorial Padre Cícero, Coisas do Sertão, Budega Cariri, Churrascaria Mão de Vaca).
+Endereços, telefones e horários vêm das fontes citadas no campo `fonteDados` de cada local (Diário do Nordeste, O Povo,
+CNN Brasil, Wikipédia, URCA, Wanderlog), consultadas em 30/11/2026. Quando as fontes divergem ou não informam, o campo
+fica vazio e o local fica pendente, em vez de receber um dado inventado.
+
+As **fotos** são do Wikimedia Commons, com autor e licença na legenda ([`api/infra/fotos-commons.json`](api/infra/fotos-commons.json)).
+Nos restaurantes não há foto livre do local: as imagens são ilustrativas, de pratos típicos, e aparecem com esse selo.
+As **ofertas** são fictícias e dizem isso na descrição.
 
 ## Do modelo para o código
 
@@ -60,14 +71,14 @@ Os locais do seed são fictícios.
 
 | Cenário | Modelos | Classes e métodos | Endpoint / tela | Como demonstrar |
 | --- | --- | --- | --- | --- |
-| Pesquisar e filtrar | UC-004, UC-005, UC-069 | `Categoria.validateApproved`, `AbcLocal.validateSearchParams`, `findAllByTermo`, `findAllByCategorias` | `GET /api/v1/locais` · tela Busca | buscar "rabeca"; filtrar Museu + Teatro (A2); termo "a" (E2); categoria "Balada" (E1) |
-| Consultar perfil | UC-006, SEQ08 | `AbcLocal.findOnePublishedById`, `isOpenAt`, `HorarioFuncionamento.covers`, `getAlertaProcedencia` | `GET /api/v1/locais/:id` · tela Perfil | Memorial (horário especial hoje, A1); Casa de Cultura (alerta E2); id 3 pendente (E1) |
+| Pesquisar e filtrar | UC-004, UC-005, UC-069 | `Categoria.validateApproved`, `AbcLocal.validateSearchParams`, `findAllByTermo`, `findAllByCategorias` | `GET /api/v1/locais` · tela Explorar | buscar "padre cícero"; filtrar Museu + Memorial (A2); termo "a" (E2); categoria "Balada" (E1) |
+| Consultar perfil | UC-006, SEQ08 | `AbcLocal.findOnePublishedById`, `isOpenAt`, `HorarioFuncionamento.covers`, `getAlertaProcedencia` | `GET /api/v1/locais/:id` · tela Perfil | Museu de Paleontologia (fonte de 2024 → alerta E2); Mestre Noza pendente (E1) |
 | Autenticar | UC-038, SEQ03 | `AbcAdministrador.getAuthenticated`, `Sessao.create`, `Sessao.findOneValidByToken` | `POST /api/v1/sessoes` · tela Login | senha errada (E1), conta inativa (E2), sem vínculo (E3) |
 | Cadastrar equipamento | UC-034, SEQ07, ST03 | `AdministradorPlataforma.can`, `EquipamentoCultural.validateUniqueNome`, `create`, `publish`, `RegistroAuditoria.create` | `POST /api/v1/equipamentos` · Painel › Cadastrar | sem fotos fica PENDENTE (A1); nome repetido (A2) |
 | Ciclo do equipamento | ST03 | `publish`, `inactivate`, `reactivate`, `aoMudarEstado` → `Atracao.updateVisibility` | `POST /api/v1/locais/:id/estado` · Painel | desativar some da busca e oculta atrações; publicar inativo é bloqueado |
 | Cadastrar atração | UC-039, ACT02, SEQ05 | `AdministradorEquipamento.can`, `Atracao.create`, `getMissingData`, `updateVisibility` | `POST /api/v1/equipamentos/:id/atracoes` · Atrações | com e sem dados mínimos (A1); equipamento de outro admin (E1) |
 | Editar/remover atração | UC-040, UC-041 | `Atracao.update`, `Atracao.inactivateById` | `PATCH`/`DELETE /api/v1/atracoes/:id` | remover duas vezes (E2); histórico em `/api/v1/auditoria` |
-| Ciclo da oferta | UC-044/045/046, SEQ06, SEQ04, ST02 | `Oferta.create`, `update`, `inactivateById`, `expireOverdue`, `updateVisibility` | `/api/v1/estabelecimentos/:id/ofertas`, `/api/v1/ofertas/:id` · Ofertas | período inválido (E2); Cantina inativa → PENDENTE (A1); editar ARQUIVADO bloqueado |
+| Ciclo da oferta | UC-044/045/046, SEQ06, SEQ04, ST02 | `Oferta.create`, `update`, `inactivateById`, `expireOverdue`, `updateVisibility` | `/api/v1/estabelecimentos/:id/ofertas`, `/api/v1/ofertas/:id` · Ofertas | período inválido (E2); oferta na Budega (não publicada) → PENDENTE (A1); editar ARQUIVADO bloqueado |
 
 ## Diferenças em relação aos modelos
 
@@ -77,3 +88,7 @@ Precisam entrar nas atas e, se a equipe concordar, nos diagramas:
 - `AbcLocal.getAlertaProcedencia()`, `getPendencias()` e `toPerfil()` são auxiliares de apresentação (UC-006 E2, A1 dos cadastros).
 - `Evento` não tem cadastro no recorte: os eventos entram pelo seed (limitação já registrada na call do CLS01).
 - O app envia o token no cabeçalho `Authorization: Bearer`; o nextlab usa só cookie.
+- RN-014 (três fotos reais): para estabelecimentos gastronômicos aceitamos fotos ilustrativas, porque não há fotos livres
+  dos restaurantes. Equipamentos culturais continuam exigindo fotos reais.
+- O contato deixou de ser dado mínimo de publicação do local, e a acessibilidade deixou de ser dado mínimo da atração:
+  muitas fontes públicas não informam esses campos.

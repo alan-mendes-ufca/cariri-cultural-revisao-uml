@@ -161,12 +161,12 @@ export default class AbcLocal {
   // ---------- métodos de instância ----------
 
   // RN-003, RN-014, RN-068: dados mínimos para publicar. Subclasses acrescentam os do seu tipo.
+  // O contato não é obrigatório: muitos equipamentos públicos não divulgam telefone.
   getMissingData() {
     const faltando = [];
     if (!this.descricao?.trim()) faltando.push("descrição");
     if (!this.endereco?.trim()) faltando.push("endereço");
     if (this.palavrasChave.length === 0) faltando.push("palavras-chave");
-    if (!this.contato?.trim()) faltando.push("contato");
     if (!this.fonteDados?.trim()) faltando.push("fonte dos dados");
     if (this.horarios.length === 0) faltando.push("horários de funcionamento");
     const fotos = this.imagens.filter((i) => i.fotoReal).length;

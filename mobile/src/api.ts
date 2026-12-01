@@ -86,7 +86,7 @@ export interface PerfilLocal extends LocalResumo {
   alerta_procedencia: string | null;
   aberto_agora: boolean;
   horarios: Horario[];
-  imagens: { id: number; url: string; legenda: string }[];
+  imagens: { id: number; url: string; legenda: string; foto_real: boolean }[];
   // subclasses
   tipo?: string;
   valor_entrada?: number | null;

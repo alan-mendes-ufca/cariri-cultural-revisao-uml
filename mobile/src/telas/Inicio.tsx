@@ -6,7 +6,7 @@ import { api, Categoria, LocalResumo } from '../api';
 import { CampoBusca, Carregando, Chip, MensagemErro, Tela } from '../componentes';
 import { useApp } from '../navegacao';
 import { espaco, fonte, tipo, useTema } from '../tema';
-import { iconeCategoria, IMAGEM_CAPA } from '../visual';
+import { CREDITO_CAPA, iconeCategoria, IMAGEM_CAPA } from '../visual';
 import CartaoLocal from './CartaoLocal';
 
 export default function Inicio() {
@@ -26,11 +26,12 @@ export default function Inicio() {
     <ImageBackground
       source={{ uri: IMAGEM_CAPA }}
       style={{ height: 320, justifyContent: 'flex-end', backgroundColor: '#5B2A1A' }}
-      accessibilityLabel="Chapada do Araripe ao pôr do sol"
+      accessibilityLabel="Vale verde com igreja e a Chapada do Araripe ao fundo"
     >
-      <View style={{ backgroundColor: 'rgba(0,0,0,0.35)', padding: espaco.container, paddingBottom: espaco.lg, gap: espaco.stack }}>
+      <View style={{ backgroundColor: 'rgba(0,0,0,0.35)', padding: espaco.container, paddingBottom: espaco.md, gap: espaco.stack }}>
         <Text style={[tipo.headlineMd, { color: '#FFFFFF', fontFamily: fonte.medio }]}>Onde você quer ir no Cariri?</Text>
         <CampoBusca valor={termo} aoMudar={setTermo} aoEnviar={() => ir({ nome: 'explorar', termo })} elevado />
+        <Text style={[tipo.caption, { color: 'rgba(255,255,255,0.8)', fontSize: 10 }]}>{CREDITO_CAPA}</Text>
       </View>
     </ImageBackground>
   );

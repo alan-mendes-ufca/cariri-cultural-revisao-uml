@@ -8,16 +8,17 @@ beforeAll(async () => {
 
 describe("GET /api/v1/locais (UC-004, UC-005, UC-069)", () => {
   test("pesquisa por termo sem diferenciar acentos e só traz publicados", async () => {
-    const { status, body } = await api("/api/v1/locais?termo=RABECA");
+    const { status, body } = await api("/api/v1/locais?termo=PADRE%20CICERO");
     expect(status).toBe(200);
     const nomes = body.resultados.map((r) => r.nome);
-    expect(nomes).toEqual(expect.arrayContaining(["Memorial da Rabeca", "Noite de Rabeca e Reisado"]));
+    expect(nomes).toContain("Estátua do Padre Cícero (Colina do Horto)");
+    expect(nomes).not.toContain("Memorial Padre Cícero"); // INATIVO
     expect(body.resultados.every((r) => r.estado === "PUBLICADO")).toBe(true);
   });
 
   test("local PENDENTE não aparece na busca (RN-068)", async () => {
-    const { body } = await api("/api/v1/locais?termo=teatro");
-    expect(body.resultados.map((r) => r.nome)).not.toContain("Teatro Serra Verde");
+    const { body } = await api("/api/v1/locais?termo=noza");
+    expect(body.resultados.map((r) => r.nome)).not.toContain("Centro de Cultura Popular Mestre Noza");
   });
 
   test("UC-004 A1: sem resultado, sugere categorias", async () => {
@@ -28,14 +29,14 @@ describe("GET /api/v1/locais (UC-004, UC-005, UC-069)", () => {
   });
 
   test("UC-005: filtra por categoria aprovada", async () => {
-    const { body } = await api("/api/v1/locais?categorias=Café");
-    expect(body.resultados.map((r) => r.nome)).toEqual(["Café da Chapada"]);
+    const { body } = await api("/api/v1/locais?categorias=Comida%20regional");
+    expect(body.resultados.map((r) => r.nome)).toEqual(["Restaurante Coisas do Sertão"]);
   });
 
   test("UC-005 A2: informa qual filtro não retornou resultado", async () => {
-    const { body } = await api("/api/v1/locais?categorias=Museu,Teatro");
-    expect(body.resultados.map((r) => r.nome)).toEqual(["Memorial da Rabeca"]);
-    expect(body.filtros_sem_resultado).toEqual(["Teatro"]);
+    const { body } = await api("/api/v1/locais?categorias=Museu,Memorial");
+    expect(body.resultados.map((r) => r.nome)).toEqual(["Museu de Paleontologia Plácido Cidade Nuvens"]);
+    expect(body.filtros_sem_resultado).toEqual(["Memorial"]);
   });
 
   test("UC-069 E1: categoria fora da taxonomia aprovada", async () => {
@@ -59,27 +60,26 @@ describe("GET /api/v1/locais (UC-004, UC-005, UC-069)", () => {
 
 describe("GET /api/v1/locais/:id (UC-006)", () => {
   test("perfil consolidado de um local publicado", async () => {
-    const { status, body } = await api("/api/v1/locais/1");
+    const { status, body } = await api("/api/v1/locais/2");
     expect(status).toBe(200);
-    expect(body.nome).toBe("Memorial da Rabeca");
-    expect(body.imagens).toHaveLength(3);
+    expect(body.nome).toBe("Museu de Paleontologia Plácido Cidade Nuvens");
+    expect(body.imagens).toHaveLength(4);
     expect(typeof body.aberto_agora).toBe("boolean");
     const atracoes = body.atracoes.map((a) => a.titulo);
-    expect(atracoes).toContain("Exposição Mestres da Rabeca");
-    expect(atracoes).not.toContain("Oficina de construção de rabeca"); // PENDENTE não aparece
+    expect(atracoes).toContain("Exposição de fósseis da Chapada do Araripe");
     expect(body.atracoes.every((a) => a.estado === "PUBLICADO")).toBe(true);
-    expect(body.alerta_procedencia).toBeNull();
+    expect(body.alerta_procedencia).toMatch(/desatualizados/); // fonte de 2024
   });
 
-  test("E2: procedência antiga gera alerta sem esconder os dados", async () => {
-    const { body } = await api("/api/v1/locais/2");
-    expect(body.alerta_procedencia).toMatch(/desatualizados/);
+  test("E2: sem data de verificação gera alerta sem esconder os dados", async () => {
+    const { body } = await api("/api/v1/locais/1");
+    expect(body.alerta_procedencia).toMatch(/não informada/);
     expect(body.endereco).toBeTruthy();
   });
 
   test("perfil de estabelecimento mostra só ofertas publicadas e vigentes", async () => {
-    const { body } = await api("/api/v1/locais/4");
-    expect(body.ofertas.map((o) => o.titulo)).toEqual(["Almoço com forró pé de serra"]);
+    const { body } = await api("/api/v1/locais/6");
+    expect(body.ofertas.map((o) => o.titulo)).toEqual(["Almoço regional no self-service"]);
   });
 
   test("E1: local pendente não tem perfil público", async () => {

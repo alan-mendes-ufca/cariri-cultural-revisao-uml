@@ -64,12 +64,26 @@ export default function Perfil({ localId }: { localId: number }) {
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
         {local.imagens.map((img) => (
           // E3: se uma imagem falhar, as demais e o texto continuam visíveis.
-          <Image
-            key={img.id}
-            source={{ uri: img.url }}
-            style={{ width, height: 280, backgroundColor: cores.surfaceContainerHigh }}
-            accessibilityLabel={img.legenda || `Foto de ${local.nome}`}
-          />
+          <View key={img.id} style={{ width, height: 280 }}>
+            <Image
+              source={{ uri: img.url }}
+              style={{ width, height: 280, backgroundColor: cores.surfaceContainerHigh }}
+              accessibilityLabel={img.foto_real ? `Foto de ${local.nome}` : 'Imagem ilustrativa de prato típico'}
+            />
+            {!img.foto_real && (
+              <View style={{ position: 'absolute', top: 12, left: 12 }}>
+                <Etiqueta texto="Imagem ilustrativa" cor="#FFFFFF" fundo="rgba(0,0,0,0.55)" />
+              </View>
+            )}
+            {img.legenda ? (
+              <Text
+                style={[tipo.caption, { position: 'absolute', right: 8, bottom: 34, left: 8, color: '#FFFFFF', fontSize: 10, textAlign: 'right', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 }]}
+                numberOfLines={1}
+              >
+                {img.legenda.replace('Imagem ilustrativa. ', '')}
+              </Text>
+            ) : null}
+          </View>
         ))}
       </ScrollView>
       {local.imagens.length > 0 && (

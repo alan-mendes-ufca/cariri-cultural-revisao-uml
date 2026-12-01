@@ -71,7 +71,7 @@ export default function Explorar({ termoInicial = '', categoriaInicial }: { term
         <View style={{ gap: espaco.sm }}>
           <Text style={[tipo.labelMd, { color: cores.primary }]}>Sugestões para você</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.base }}>
-            {['Rabeca', 'Baião', 'Xilogravura', 'Chapada', 'Reisado'].map((s) => (
+            {['Padre Cícero', 'Fósseis', 'Baião de dois', 'Artesanato', 'Horto'].map((s) => (
               <Chip
                 key={s}
                 texto={s}

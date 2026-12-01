@@ -5,7 +5,7 @@ let token;
 
 beforeAll(async () => {
   await orchestrator.waitForAllServices();
-  token = await orchestrator.login("sabores@cariri.test");
+  token = await orchestrator.login("gastronomia@cariri.test");
 });
 
 const oferta = () => ({
@@ -18,20 +18,20 @@ const oferta = () => ({
 
 describe("Ciclo de vida da Oferta (UC-044, UC-045, UC-046 / ST02)", () => {
   test("UC-044: dados completos e estabelecimento ativo → PUBLICADO", async () => {
-    const { status, body } = await api("/api/v1/estabelecimentos/5/ofertas", { method: "POST", token, body: oferta() });
+    const { status, body } = await api("/api/v1/estabelecimentos/6/ofertas", { method: "POST", token, body: oferta() });
     expect(status).toBe(201);
     expect(body.estado).toBe("PUBLICADO");
     expect(body.vigente).toBe(true);
   });
 
-  test("UC-044 A1: estabelecimento inativo → PENDENTE", async () => {
-    const { body } = await api("/api/v1/estabelecimentos/6/ofertas", { method: "POST", token, body: oferta() });
+  test("UC-044 A1: estabelecimento não publicado → PENDENTE", async () => {
+    const { body } = await api("/api/v1/estabelecimentos/7/ofertas", { method: "POST", token, body: oferta() });
     expect(body.estado).toBe("PENDENTE");
     expect(body.pendencias).toContain("estabelecimento ativo");
   });
 
   test("UC-044 E2: fim da validade anterior ao início", async () => {
-    const { status, body } = await api("/api/v1/estabelecimentos/5/ofertas", {
+    const { status, body } = await api("/api/v1/estabelecimentos/6/ofertas", {
       method: "POST",
       token,
       body: { ...oferta(), fimValidade: diasAPartirDeHoje(-1) },
@@ -41,13 +41,13 @@ describe("Ciclo de vida da Oferta (UC-044, UC-045, UC-046 / ST02)", () => {
   });
 
   test("UC-044 E1: estabelecimento que não é do administrador", async () => {
-    const outro = await orchestrator.login("memorial@cariri.test");
-    const { status } = await api("/api/v1/estabelecimentos/5/ofertas", { method: "POST", token: outro, body: oferta() });
+    const outro = await orchestrator.login("horto@cariri.test");
+    const { status } = await api("/api/v1/estabelecimentos/6/ofertas", { method: "POST", token: outro, body: oferta() });
     expect(status).toBe(403);
   });
 
   test("UC-045: PUBLICADO → PENDENTE ao apagar o responsável, e volta ao completar", async () => {
-    const criada = await api("/api/v1/estabelecimentos/5/ofertas", { method: "POST", token, body: oferta() });
+    const criada = await api("/api/v1/estabelecimentos/6/ofertas", { method: "POST", token, body: oferta() });
     const pendente = await api(`/api/v1/ofertas/${criada.body.id}`, {
       method: "PATCH",
       token,
@@ -74,7 +74,7 @@ describe("Ciclo de vida da Oferta (UC-044, UC-045, UC-046 / ST02)", () => {
   });
 
   test("UC-046: remover → INATIVO; remover de novo é E2", async () => {
-    const criada = await api("/api/v1/estabelecimentos/5/ofertas", { method: "POST", token, body: oferta() });
+    const criada = await api("/api/v1/estabelecimentos/6/ofertas", { method: "POST", token, body: oferta() });
     const removida = await api(`/api/v1/ofertas/${criada.body.id}`, { method: "DELETE", token });
     expect(removida.body.estado).toBe("INATIVO");
     const deNovo = await api(`/api/v1/ofertas/${criada.body.id}`, { method: "DELETE", token });

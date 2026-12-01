@@ -1,6 +1,6 @@
 import database from "../infra/database.js";
 import { ConflictError } from "../infra/errors.js";
-import AbcLocal from "./AbcLocal.js";
+import AbcLocal, { MINIMO_FOTOS_REAIS } from "./AbcLocal.js";
 import Oferta from "./Oferta.js";
 import { EnumEstadoPublicacao, EnumFormatoAtendimento } from "./enums.js";
 import { ValidationError } from "../infra/errors.js";
@@ -59,8 +59,12 @@ export default class EstabelecimentoGastronomico extends AbcLocal {
     );
   }
 
+  // Diferença em relação à RN-014: para estabelecimentos aceitamos fotos
+  // ilustrativas (foto_real = false), porque não há fotos livres dos
+  // restaurantes. Registrada no README e nas atas.
   getMissingData() {
-    const faltando = super.getMissingData();
+    const faltando = super.getMissingData().filter((item) => !item.startsWith("fotos reais"));
+    if (this.imagens.length < MINIMO_FOTOS_REAIS) faltando.push(`fotos (${this.imagens.length} de ${MINIMO_FOTOS_REAIS})`);
     if (!this.cardapio?.trim()) faltando.push("cardápio");
     if (!this.faixaPrecos?.trim()) faltando.push("faixa de preços");
     if (!this.formatoAtendimento) faltando.push("formato de atendimento");

@@ -7,7 +7,7 @@ let tokenMemorial;
 beforeAll(async () => {
   await orchestrator.waitForAllServices();
   tokenPlataforma = await orchestrator.login("plataforma@cariri.test");
-  tokenMemorial = await orchestrator.login("memorial@cariri.test");
+  tokenMemorial = await orchestrator.login("horto@cariri.test");
 });
 
 describe("POST /api/v1/equipamentos (UC-034 / SEQ07)", () => {
@@ -15,7 +15,7 @@ describe("POST /api/v1/equipamentos (UC-034 / SEQ07)", () => {
     const { status, body } = await api("/api/v1/equipamentos", {
       method: "POST",
       token: tokenPlataforma,
-      body: { nome: "Biblioteca do Sítio", cidade: "Nova Olinda", categoriaId: 2 },
+      body: { nome: "Biblioteca do Sítio", cidade: "Nova Olinda", categoriaId: 4 },
     });
     expect(status).toBe(201);
     expect(body.estado).toBe("PENDENTE");
@@ -26,7 +26,7 @@ describe("POST /api/v1/equipamentos (UC-034 / SEQ07)", () => {
     const { status, body } = await api("/api/v1/equipamentos", {
       method: "POST",
       token: tokenPlataforma,
-      body: { nome: "memorial da rabeca", cidade: "Juazeiro do Norte", categoriaId: 1 },
+      body: { nome: "museu de paleontologia plácido cidade nuvens", cidade: "Santana do Cariri", categoriaId: 1 },
     });
     expect(status).toBe(409);
     expect(body.codigo).toBe("A2");
@@ -74,8 +74,8 @@ describe("POST /api/v1/locais/:id/estado (ST03)", () => {
     });
     expect(publicado.body.estado).toBe("PUBLICADO");
 
-    // RN-071/RN-072: a atração da casa volta a aparecer no perfil
+    // RN-071/RN-072: a atração do museu volta a aparecer no perfil
     const perfil = await api("/api/v1/locais/2");
-    expect(perfil.body.atracoes.map((a) => a.titulo)).toEqual(["Mostra de xilogravura"]);
+    expect(perfil.body.atracoes.map((a) => a.titulo)).toContain("Exposição de fósseis da Chapada do Araripe");
   });
 });

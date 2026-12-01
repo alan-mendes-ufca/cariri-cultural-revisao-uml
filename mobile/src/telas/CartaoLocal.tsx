@@ -20,7 +20,7 @@ export default function CartaoLocal({ local, onPress, compacto }: { local: Local
         <View style={{ height: compacto ? 150 : 190, backgroundColor: cores.surfaceContainerHigh }} />
       )}
       <View style={{ padding: espaco.margem, gap: 6 }}>
-        <Text style={[tipo.headlineMd, { color: cores.primary, fontSize: 18, lineHeight: 24 }]} numberOfLines={1}>
+        <Text style={[tipo.headlineMd, { color: cores.primary, fontSize: 18, lineHeight: 24, minHeight: compacto ? 48 : undefined }]} numberOfLines={2}>
           {local.nome}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

@@ -1,17 +1,19 @@
 import type { NomeIcone } from './componentes';
 
-// Imagem de capa da home do protótipo de IHC (Chapada do Araripe ao pôr do sol).
+// Foto real da Chapada do Araripe (Wikimedia Commons), com crédito exigido pela licença.
 export const IMAGEM_CAPA =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCv93YyUs-fx8zyziE4ZppSqghS5TT2l6_SfDgr8IatOj9siZp1e_ePQmr1WfKOHr6cq6m6p2Ix3bNkfivoxZO2lrvdwVwJZhkHdh9r5RGpEoMjNYG7iPChpnBOVETNgzPPwiqVAFdzZ9oBZCyWCQ84mKxn6iEMuN6lgcFvIyzKik5c1qbzAuSCpTDJbMeUvQDzmNoyyrzOuE4LQV-nJ4hwhakWb6CZyYgetIeQR-FbCu4UH75ZnTRjsaKt7cYEXix9gTjExhRnPT8';
+  'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/%C3%81rea_de_Prote%C3%A7%C3%A3o_Ambiental_Chapada_do_Araripe_por_Paulohenrique.fotografias_%2804%29.jpg/1280px-%C3%81rea_de_Prote%C3%A7%C3%A3o_Ambiental_Chapada_do_Araripe_por_Paulohenrique.fotografias_%2804%29.jpg';
+export const CREDITO_CAPA = 'APA Chapada do Araripe. Foto: Paulohenrique.fotografias · CC BY-SA 4.0 · Wikimedia Commons';
+
 
 const ICONES_CATEGORIA: Record<string, NomeIcone> = {
   museu: 'museum',
-  'centro cultural': 'account-balance',
-  teatro: 'theater-comedy',
-  restaurante: 'restaurant',
+  monumento: 'account-balance',
+  memorial: 'history-edu',
+  'centro cultural': 'palette',
   'comida regional': 'rice-bowl',
-  café: 'local-cafe',
-  festa: 'celebration',
+  churrascaria: 'outdoor-grill',
+  'bar e restaurante': 'local-bar',
 };
 
 export function iconeCategoria(nome?: string | null): NomeIcone {

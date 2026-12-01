@@ -6,8 +6,8 @@ let tokenCasa;
 
 beforeAll(async () => {
   await orchestrator.waitForAllServices();
-  tokenMemorial = await orchestrator.login("memorial@cariri.test");
-  tokenCasa = await orchestrator.login("casa@cariri.test");
+  tokenMemorial = await orchestrator.login("horto@cariri.test");
+  tokenCasa = await orchestrator.login("museu@cariri.test");
 });
 
 const completa = {
@@ -37,7 +37,7 @@ describe("POST /api/v1/equipamentos/:id/atracoes (UC-039 / SEQ05)", () => {
     const { status, body } = await api("/api/v1/equipamentos/1/atracoes", {
       method: "POST",
       token: tokenMemorial,
-      body: { titulo: "Ensaio aberto", descricao: "Ensaio do grupo da casa." },
+      body: { titulo: "Visita guiada", descricao: "Visita com guia local." },
     });
     expect(status).toBe(201);
     expect(body.estado).toBe("PENDENTE");

@@ -1,15 +1,27 @@
-// Dados de exemplo para a demonstração. Os locais são FICTÍCIOS: nomes,
-// contatos e CNPJs foram inventados para o TP1 e não representam
-// estabelecimentos reais do Cariri.
+// Dados de exemplo com LOCAIS REAIS do Cariri.
 //
-// Contas de teste (senha de todas: a constante SENHA_TESTE abaixo):
+// - Endereços, telefones, horários e descrições vêm das fontes citadas em
+//   `fonteDados` de cada local (consultadas em 30/11/2026). Onde as fontes
+//   divergem ou não informam, o campo ficou vazio: o local fica PENDENTE
+//   (RN-068) em vez de receber um dado inventado.
+// - Sem data de verificação própria, `dataUltimaVerificacao` fica vazia ou
+//   recebe a data da fonte, e o perfil mostra o alerta de procedência (RN-081).
+// - Fotos: Wikimedia Commons, com autor e licença na legenda
+//   (infra/fotos-commons.json). Nos restaurantes não há foto livre do local:
+//   são fotos ILUSTRATIVAS de pratos típicos (foto_real = false).
+// - As OFERTAS são fictícias, só para demonstrar o UC-044/045/046, e dizem isso
+//   na própria descrição.
+// - As contas de administrador são contas de teste (senha: SENHA_TESTE):
 //   plataforma@cariri.test    AdministradorPlataforma
-//   memorial@cariri.test      AdministradorEquipamento   → Memorial da Rabeca
-//   casa@cariri.test          AdministradorEquipamento   → Casa de Cultura Pedra Grande
-//   sabores@cariri.test       AdministradorEstabelecimento → 3 estabelecimentos
+//   horto@cariri.test         AdministradorEquipamento    → Estátua do Padre Cícero (Horto)
+//   museu@cariri.test         AdministradorEquipamento    → Museu de Paleontologia
+//   gastronomia@cariri.test   AdministradorEstabelecimento → 3 restaurantes
 //   inativo@cariri.test       conta inativa (UC-038 E2)
 //   semvinculo@cariri.test    sem local vinculado (UC-038 E3)
 
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import database from "./database.js";
 import {
   AbcAdministrador,
@@ -17,12 +29,22 @@ import {
   Categoria,
   EquipamentoCultural,
   EstabelecimentoGastronomico,
-  Evento,
   Oferta,
 } from "../models/index.js";
 import { dataIso } from "../models/HorarioFuncionamento.js";
 
 export const SENHA_TESTE = "cariri-teste-2026";
+
+const fotosCommons = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fotos-commons.json"), "utf8"));
+
+// Legenda com crédito, exigido pelas licenças CC BY e CC BY-SA.
+function fotos(grupo, { ilustrativas = false, limite = 4 } = {}) {
+  return fotosCommons[grupo].slice(0, limite).map((f) => ({
+    url: f.url,
+    legenda: `${ilustrativas ? "Imagem ilustrativa. " : ""}Foto: ${f.autor} · ${f.licenca} · Wikimedia Commons`,
+    fotoReal: !ilustrativas,
+  }));
+}
 
 function diasAPartirDeHoje(dias) {
   const d = new Date();
@@ -30,227 +52,225 @@ function diasAPartirDeHoje(dias) {
   return dataIso(d);
 }
 
-const semana = (abertura, fechamento, dias = [1, 2, 3, 4, 5, 6]) =>
-  dias.map((diaSemana) => ({ diaSemana, abertura, fechamento }));
-
-const fotos = (seed) =>
-  [1, 2, 3].map((n) => ({ url: `https://picsum.photos/seed/${seed}-${n}/800/500`, legenda: `Foto ${n}` }));
+const todosOsDias = (abertura, fechamento) =>
+  [0, 1, 2, 3, 4, 5, 6].map((diaSemana) => ({ diaSemana, abertura, fechamento }));
 
 export async function seed() {
   // ---------- Categorias (RN-004) ----------
   const cat = {};
-  for (const nome of ["Museu", "Centro cultural", "Teatro", "Restaurante", "Comida regional", "Café", "Festa"]) {
+  for (const nome of ["Museu", "Monumento", "Memorial", "Centro cultural", "Comida regional", "Churrascaria", "Bar e restaurante"]) {
     cat[nome] = Categoria.create({ nome });
   }
   Categoria.create({ nome: "Balada", aprovada: false }); // fora da taxonomia aprovada (UC-069 E1)
 
-  // ---------- Administradores ----------
+  // ---------- Contas de teste ----------
   const novo = (tipoAdmin, nome, email, ativo = true) =>
     AbcAdministrador.create({ tipoAdmin, nome, email, senha: SENHA_TESTE, ativo });
 
   await novo("AdministradorPlataforma", "Equipe Cariri Cultural", "plataforma@cariri.test");
-  const admMemorial = await novo("AdministradorEquipamento", "Joana Ribeiro", "memorial@cariri.test");
-  const admCasa = await novo("AdministradorEquipamento", "Pedro Alencar", "casa@cariri.test");
-  const admSabores = await novo("AdministradorEstabelecimento", "Grupo Sabores do Cariri", "sabores@cariri.test");
-  await novo("AdministradorEquipamento", "Conta Desativada", "inativo@cariri.test", false);
-  await novo("AdministradorEquipamento", "Conta Sem Vínculo", "semvinculo@cariri.test");
+  const admHorto = await novo("AdministradorEquipamento", "Gestão do Horto (conta de teste)", "horto@cariri.test");
+  const admMuseu = await novo("AdministradorEquipamento", "Gestão do Museu (conta de teste)", "museu@cariri.test");
+  const admGastronomia = await novo("AdministradorEstabelecimento", "Gestão gastronômica (conta de teste)", "gastronomia@cariri.test");
+  await novo("AdministradorEquipamento", "Conta desativada (teste)", "inativo@cariri.test", false);
+  await novo("AdministradorEquipamento", "Conta sem vínculo (teste)", "semvinculo@cariri.test");
 
-  const verificadoEm = diasAPartirDeHoje(-20);
-  const hoje = new Date();
-
-  // ---------- Equipamentos culturais ----------
-  const memorial = EquipamentoCultural.create({
-    nome: "Memorial da Rabeca",
-    descricao: "Acervo de instrumentos e registros de mestres da cultura popular do Cariri.",
+  // ---------- 1. Estátua do Padre Cícero, Colina do Horto ----------
+  // Fonte: Wikipédia (Estátua do Padre Cícero na colina do Horto) e Diário do Nordeste
+  // (endereço e horário do Horto: Colina do Horto, s/n, 63012-010, diariamente das 6h às 19h).
+  const horto = EquipamentoCultural.create({
+    nome: "Estátua do Padre Cícero (Colina do Horto)",
+    descricao:
+      "Monumento de 30 metros com a base, esculpido por Armando Lacerda e inaugurado em 1º de novembro de 1969. " +
+      "No local há um pequeno museu e uma igreja, e do alto se avistam a cidade e a Chapada do Araripe. " +
+      "É um dos pontos mais visitados de Juazeiro do Norte.",
     cidade: "Juazeiro do Norte",
-    endereco: "Rua das Violas, 120 - Centro",
-    palavrasChave: ["rabeca", "música", "cultura popular", "acervo"],
-    contato: "(88) 90000-0001",
-    acessibilidade: "Rampa na entrada e banheiro adaptado.",
-    adequacaoInfantil: "Livre para todas as idades.",
-    informacoesSeguranca: "Área central e movimentada durante o dia.",
-    regrasDoLocal: "Proibido fotografar com flash.",
-    fonteDados: "Informado pela administração do local",
-    dataUltimaVerificacao: verificadoEm,
+    endereco: "Colina do Horto, s/n - CEP 63012-010",
+    palavrasChave: ["padre cícero", "horto", "estátua", "romaria", "mirante"],
+    fonteDados: "Wikipédia; Diário do Nordeste (equipamentos turísticos do Cariri)",
+    dataUltimaVerificacao: null,
+    categoriaId: cat["Monumento"].id,
+    administradorId: admHorto.id,
+    tipo: "Monumento",
+    horarios: todosOsDias("06:00", "19:00"),
+    imagens: fotos("horto"),
+  });
+
+  // ---------- 2. Museu de Paleontologia Plácido Cidade Nuvens (URCA) ----------
+  // Fonte: URCA (relatório da Pró-Reitoria de Extensão, 2024), Diário do Nordeste e Catraca Livre.
+  const museu = EquipamentoCultural.create({
+    nome: "Museu de Paleontologia Plácido Cidade Nuvens",
+    descricao:
+      "Museu da Universidade Regional do Cariri (URCA) com cerca de 300 fósseis da Chapada do Araripe, " +
+      "entre eles pterossauros e dinossauros.",
+    cidade: "Santana do Cariri",
+    endereco: "Rua Plácido Cidade Nuvens, 326 - Centro",
+    palavrasChave: ["fósseis", "paleontologia", "pterossauro", "dinossauro", "urca", "geopark"],
+    contato: "(88) 3545-1206",
+    regrasDoLocal: "Visitas em grupo precisam de agendamento prévio com a administração do museu.",
+    fonteDados: "URCA, relatório da Pró-Reitoria de Extensão (2024); Diário do Nordeste",
+    dataUltimaVerificacao: "2024-03-01",
     categoriaId: cat["Museu"].id,
-    administradorId: admMemorial.id,
-    tipo: "Museu",
-    valorEntrada: 0,
-    servicosDisponiveis: "Visita guiada, loja de artesanato",
+    administradorId: admMuseu.id,
+    tipo: "Museu de paleontologia",
     horarios: [
-      ...semana("09:00", "17:00"),
-      // A1 do UC-006: hoje é "feriado" com horário especial reduzido.
-      { data: dataIso(hoje), abertura: "13:00", fechamento: "15:00", excepcional: true },
+      ...[2, 3, 4, 5, 6].map((diaSemana) => ({ diaSemana, abertura: "09:00", fechamento: "16:00" })),
+      { diaSemana: 0, abertura: "09:00", fechamento: "14:00" },
     ],
+    imagens: fotos("museu"),
+  });
+
+  // ---------- 3. Centro de Cultura Popular Mestre Noza ----------
+  // Fonte: Diário do Nordeste; O Povo (Rua São Luiz, 96). As fontes divergem no endereço
+  // e não informam horário; só há 2 fotos livres → fica PENDENTE.
+  EquipamentoCultural.create({
+    nome: "Centro de Cultura Popular Mestre Noza",
+    descricao:
+      "Há quase quatro décadas abriga e forma escultores em madeira, barro, palha, metal e outras tipologias " +
+      "de artesanato. Os artesãos vendem as peças diretamente aos visitantes.",
+    cidade: "Juazeiro do Norte",
+    endereco: "Rua São Luiz, 96 - Centro",
+    palavrasChave: ["artesanato", "xilogravura", "mestre noza", "escultura"],
+    fonteDados: "Diário do Nordeste; O Povo (endereço divergente entre as fontes)",
+    categoriaId: cat["Centro cultural"].id,
+    tipo: "Centro de artesanato",
+    imagens: fotos("noza"),
+  });
+
+  // ---------- 4. Fundação Casa Grande – Memorial do Homem Kariri ----------
+  // Fonte: CNN Brasil (endereço, telefone, 9h às 17h; dias não informados). Só 1 foto livre → PENDENTE.
+  EquipamentoCultural.create({
+    nome: "Fundação Casa Grande – Memorial do Homem Kariri",
+    descricao: "Fundação cultural e memorial dedicado à história do povo Kariri, em Nova Olinda.",
+    cidade: "Nova Olinda",
+    endereco: "Rua São Tomé, 176 - Terreiro Duro",
+    palavrasChave: ["kariri", "memorial", "fundação casa grande", "arqueologia"],
+    contato: "(88) 3546-1333",
+    fonteDados: "CNN Brasil (horário 9h às 17h; dias da semana não informados)",
+    categoriaId: cat["Memorial"].id,
+    tipo: "Memorial e fundação cultural",
+    horarios: todosOsDias("09:00", "17:00"),
+    imagens: fotos("casagrande"),
+  });
+
+  // ---------- 5. Memorial Padre Cícero ----------
+  // Fonte: O Povo (Praça do Cinquentenário, s/n); Diário do Nordeste relata obras de reforma
+  // iniciadas em dez/2022 e paradas → cadastro INATIVO (ST03).
+  const memorial = EquipamentoCultural.create({
+    nome: "Memorial Padre Cícero",
+    descricao: "Memorial dedicado ao Padre Cícero. Segundo o Diário do Nordeste, está em reforma iniciada em dezembro de 2022.",
+    cidade: "Juazeiro do Norte",
+    endereco: "Praça do Cinquentenário, s/n",
+    palavrasChave: ["padre cícero", "memorial", "acervo"],
+    fonteDados: "O Povo; Diário do Nordeste (situação da reforma)",
+    categoriaId: cat["Memorial"].id,
+    tipo: "Memorial",
     imagens: fotos("memorial"),
   });
+  memorial.inactivate();
 
-  const casa = EquipamentoCultural.create({
-    nome: "Casa de Cultura Pedra Grande",
-    descricao: "Espaço de oficinas, exposições e apresentações de grupos da Chapada do Araripe.",
-    cidade: "Crato",
-    endereco: "Av. da Chapada, 45",
-    palavrasChave: ["oficinas", "exposição", "chapada", "artesanato"],
-    contato: "(88) 90000-0002",
-    acessibilidade: "Acesso térreo.",
-    adequacaoInfantil: "Oficinas infantis aos sábados.",
-    informacoesSeguranca: "Estacionamento iluminado.",
-    regrasDoLocal: "Entrada até 30 minutos antes do fechamento.",
-    fonteDados: "Visita da equipe em campo",
-    dataUltimaVerificacao: diasAPartirDeHoje(-400), // E2 do UC-006: procedência antiga
-    categoriaId: cat["Centro cultural"].id,
-    administradorId: admCasa.id,
-    tipo: "Centro cultural",
-    valorEntrada: 5,
-    servicosDisponiveis: "Oficinas, biblioteca",
-    horarios: semana("08:00", "18:00", [2, 3, 4, 5, 6]),
-    imagens: fotos("casa"),
+  // ---------- Atrações ----------
+  Atracao.create(museu.id, {
+    titulo: "Exposição de fósseis da Chapada do Araripe",
+    descricao: "Acervo de cerca de 300 fósseis, entre eles pterossauros e dinossauros da Bacia do Araripe.",
+    horariosVisitacao: "Terça a sábado, 9h às 16h; domingo, 9h às 14h",
+    localizacao: "Salas de exposição do museu",
+    contato: "(88) 3545-1206",
   });
-
-  // Sem fotos e sem horários: fica PENDENTE e não aparece na busca (RN-014, RN-068).
-  EquipamentoCultural.create({
-    nome: "Teatro Serra Verde",
-    descricao: "Teatro municipal em reforma.",
-    cidade: "Barbalha",
-    endereco: "Praça da Matriz, s/n",
-    palavrasChave: ["teatro", "espetáculos"],
-    contato: "(88) 90000-0003",
-    fonteDados: "Prefeitura",
-    categoriaId: cat["Teatro"].id,
-    tipo: "Teatro",
+  Atracao.create(museu.id, {
+    titulo: "Exposição interativa (2025)",
+    descricao: "Exposição de ciência e interatividade inaugurada em abril de 2025, segundo O Povo.",
+    horariosVisitacao: "Terça a sábado, 9h às 16h; domingo, 9h às 14h",
+    localizacao: "Museu de Paleontologia",
+    contato: "(88) 3545-1206",
   });
-
-  // ---------- Atrações (UC-039) ----------
-  Atracao.create(memorial.id, {
-    titulo: "Exposição Mestres da Rabeca",
-    descricao: "Instrumentos centenários e gravações em áudio de mestres rabequeiros.",
-    horariosVisitacao: "Terça a sábado, 9h às 17h",
-    localizacao: "Salão principal",
-    valorIngresso: 0,
-    acessibilidade: "Audiodescrição disponível",
-    contato: "(88) 90000-0001",
-  });
-  Atracao.create(memorial.id, {
-    titulo: "Oficina de construção de rabeca",
-    descricao: "Oficina prática com artesão convidado.",
-    // faltam horários, localização, contato e acessibilidade → PENDENTE (A1)
-  });
-  Atracao.create(casa.id, {
-    titulo: "Mostra de xilogravura",
-    descricao: "Obras de xilogravuristas da região.",
-    horariosVisitacao: "Terça a sábado, 8h às 18h",
-    localizacao: "Galeria 1",
-    acessibilidade: "Acesso térreo",
-    contato: "(88) 90000-0002",
+  Atracao.create(horto.id, {
+    titulo: "Museu do Horto",
+    descricao: "Pequeno museu junto à estátua do Padre Cícero, na Colina do Horto.",
+    horariosVisitacao: "Diariamente, 6h às 19h (horário do Horto)",
+    localizacao: "Colina do Horto, ao lado da estátua",
+    // sem contato na fonte → PENDENTE (A1 do UC-039)
   });
 
   // ---------- Estabelecimentos gastronômicos ----------
-  const baseEstabelecimento = {
-    acessibilidade: "Mesas no térreo.",
-    adequacaoInfantil: "Cardápio infantil.",
-    informacoesSeguranca: "Estacionamento próprio.",
-    regrasDoLocal: "Aceita reservas por telefone.",
-    fonteDados: "Informado pelo estabelecimento",
-    dataUltimaVerificacao: verificadoEm,
-    administradorId: admSabores.id,
-    cardapio: "Baião de dois, carne de sol, paçoca, cuscuz",
-    formatoAtendimento: "MESA_COM_GARCOM",
-  };
+  // Fonte: Wanderlog (agregador), consultado em 30/11/2026. Sem verificação própria:
+  // dataUltimaVerificacao vazia → o perfil mostra o alerta de procedência.
+  const fonteWanderlog = "Wanderlog (agregador de viagens), consultado em 30/11/2026";
+  const pratos = fotos("pratos", { ilustrativas: true, limite: 8 });
 
-  const sertao = EstabelecimentoGastronomico.create({
-    ...baseEstabelecimento,
-    nome: "Sabor do Sertão",
-    descricao: "Comida regional caririense feita no fogão a lenha.",
+  const coisasDoSertao = EstabelecimentoGastronomico.create({
+    nome: "Restaurante Coisas do Sertão",
+    descricao: "Restaurante de comida nordestina com 42 opções típicas da região, servidas em self-service.",
     cidade: "Juazeiro do Norte",
-    endereco: "Rua do Horto, 300",
-    palavrasChave: ["baião", "carne de sol", "regional", "almoço"],
-    contato: "(88) 90000-0101",
-    cnpj: "00.000.000/0001-01",
+    endereco: "Av. Padre Cícero, 3018 - Triângulo, CEP 63022-010",
+    palavrasChave: ["comida regional", "self-service", "baião de dois", "almoço", "sertão"],
+    contato: "(88) 3571-7676",
+    fonteDados: fonteWanderlog,
     categoriaId: cat["Comida regional"].id,
-    faixaPrecos: "R$ 30 a R$ 60",
-    couvertArtistico: 10,
-    horarios: semana("11:00", "22:00", [0, 2, 3, 4, 5, 6]),
-    imagens: fotos("sertao"),
+    administradorId: admGastronomia.id,
+    cardapio: "Comida regional em self-service (42 opções típicas)",
+    faixaPrecos: "Preço acessível (segundo o Wanderlog)",
+    formatoAtendimento: "SELF_SERVICE",
+    horarios: [
+      { diaSemana: 0, abertura: "11:00", fechamento: "15:00" },
+      ...[1, 2, 3, 4, 5, 6].flatMap((diaSemana) => [
+        { diaSemana, abertura: "11:00", fechamento: "15:00" },
+        { diaSemana, abertura: "18:00", fechamento: "22:00" },
+      ]),
+    ],
+    imagens: [pratos[0], pratos[2], pratos[4]],
+  });
+
+  // Sem horário na fonte → PENDENTE.
+  EstabelecimentoGastronomico.create({
+    nome: "Budega Cariri",
+    descricao: "Bar e restaurante com petiscos e pratos da cozinha nordestina tradicional, com música ao vivo.",
+    cidade: "Juazeiro do Norte",
+    endereco: "Av. Plácido Aderaldo Castelo, 552 - Lagoa Seca, CEP 63040-540",
+    palavrasChave: ["petiscos", "comida nordestina", "música ao vivo", "bar"],
+    contato: "(88) 3571-4476",
+    fonteDados: fonteWanderlog,
+    categoriaId: cat["Bar e restaurante"].id,
+    administradorId: admGastronomia.id,
+    cardapio: "Petiscos e pratos nordestinos",
+    imagens: [pratos[1], pratos[5], pratos[6]],
   });
 
   EstabelecimentoGastronomico.create({
-    ...baseEstabelecimento,
-    nome: "Café da Chapada",
-    descricao: "Cafés especiais e tapiocas com vista para a Chapada do Araripe.",
-    cidade: "Crato",
-    endereco: "Estrada do Belmonte, km 3",
-    palavrasChave: ["café", "tapioca", "chapada", "lanche"],
-    contato: "(88) 90000-0102",
-    cnpj: "00.000.000/0001-02",
-    categoriaId: cat["Café"].id,
-    faixaPrecos: "R$ 15 a R$ 40",
-    formatoAtendimento: "BALCAO",
-    horarios: semana("07:00", "19:00", [0, 1, 2, 3, 4, 5, 6]),
-    imagens: fotos("cafe"),
-  });
-
-  const cantina = EstabelecimentoGastronomico.create({
-    ...baseEstabelecimento,
-    nome: "Cantina do Padim",
-    descricao: "Restaurante self-service no centro.",
+    nome: "Churrascaria Mão de Vaca",
+    descricao: "Churrascaria com variedade de pratos típicos nordestinos e sobremesas.",
     cidade: "Juazeiro do Norte",
-    endereco: "Rua São Pedro, 50",
-    palavrasChave: ["self-service", "almoço"],
-    contato: "(88) 90000-0103",
-    cnpj: "00.000.000/0001-03",
-    categoriaId: cat["Restaurante"].id,
-    faixaPrecos: "R$ 20 a R$ 35",
-    formatoAtendimento: "SELF_SERVICE",
-    horarios: semana("11:00", "15:00"),
-    imagens: fotos("cantina"),
+    endereco: "R. Rui Barbosa, 25 - Santa Tereza, CEP 63050-380",
+    palavrasChave: ["churrasco", "comida nordestina", "sobremesas"],
+    contato: "(88) 3512-1704",
+    fonteDados: fonteWanderlog,
+    categoriaId: cat["Churrascaria"].id,
+    administradorId: admGastronomia.id,
+    cardapio: "Churrasco e pratos típicos nordestinos",
+    imagens: [pratos[3], pratos[7], pratos[2]],
   });
-  cantina.inactivate(); // fechado para reforma: ofertas novas ficam PENDENTE (A1 do UC-044)
 
-  // ---------- Ofertas (UC-044) ----------
-  Oferta.create(sertao.id, {
-    titulo: "Almoço com forró pé de serra",
-    descricao: "Sexta e sábado, almoço com trio de forró ao vivo.",
-    responsavel: "Gerência Sabor do Sertão",
+  // ---------- Ofertas de DEMONSTRAÇÃO (UC-044) ----------
+  const aviso = " (Oferta fictícia, só para demonstração do TP1.)";
+  Oferta.create(coisasDoSertao.id, {
+    titulo: "Almoço regional no self-service",
+    descricao: "Exemplo de divulgação do almoço com pratos típicos do sertão." + aviso,
+    responsavel: "Gestão gastronômica (conta de teste)",
     inicioValidade: diasAPartirDeHoje(-10),
     fimValidade: diasAPartirDeHoje(30),
   });
-  Oferta.create(sertao.id, {
-    titulo: "Festival do baião",
-    descricao: "Rodízio de baião de dois com cinco receitas.",
-    // falta o responsável → PENDENTE (A1)
+  Oferta.create(coisasDoSertao.id, {
+    titulo: "Semana do baião de dois",
+    descricao: "Exemplo de oferta pendente: falta informar o responsável." + aviso,
     inicioValidade: diasAPartirDeHoje(5),
     fimValidade: diasAPartirDeHoje(20),
   });
-  const vencida = Oferta.create(sertao.id, {
-    titulo: "Promoção de inauguração",
-    descricao: "10% de desconto no almoço.",
-    responsavel: "Gerência Sabor do Sertão",
+  const vencida = Oferta.create(coisasDoSertao.id, {
+    titulo: "Jantar de São João",
+    descricao: "Exemplo de oferta com validade encerrada (RN-073)." + aviso,
+    responsavel: "Gestão gastronômica (conta de teste)",
     inicioValidade: diasAPartirDeHoje(-60),
     fimValidade: diasAPartirDeHoje(30),
   });
-  // Encerra a validade dessa oferta no passado: expireOverdue a leva para ARQUIVADO (RN-073).
   database.run("UPDATE ofertas SET fim_validade = ? WHERE id = ?", [diasAPartirDeHoje(-5), vencida.id]);
   Oferta.expireOverdue(new Date());
-
-  // ---------- Evento (sedia: Memorial da Rabeca) ----------
-  const inicioEvento = new Date();
-  inicioEvento.setDate(inicioEvento.getDate() + 7);
-  inicioEvento.setHours(19, 0, 0, 0);
-  const fimEvento = new Date(inicioEvento.getTime() + 4 * 60 * 60 * 1000);
-  Evento.create({
-    nome: "Noite de Rabeca e Reisado",
-    descricao: "Apresentação de grupos de reisado com rabequeiros convidados.",
-    cidade: "Juazeiro do Norte",
-    endereco: "Rua das Violas, 120 - Centro",
-    palavrasChave: ["reisado", "rabeca", "festa", "música"],
-    contato: "(88) 90000-0001",
-    fonteDados: "Programação do Memorial",
-    dataUltimaVerificacao: verificadoEm,
-    categoriaId: cat["Festa"].id,
-    inicio: inicioEvento.toISOString(),
-    fim: fimEvento.toISOString(),
-    programacaoMusical: "Mestre Zé da Rabeca, Reisado Santa Luzia",
-    localSedeId: memorial.id,
-    imagens: fotos("evento"),
-  });
 }

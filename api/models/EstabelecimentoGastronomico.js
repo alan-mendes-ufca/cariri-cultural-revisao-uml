@@ -35,7 +35,7 @@ export default class EstabelecimentoGastronomico extends AbcLocal {
       formato_atendimento: dados.formatoAtendimento || null,
     });
     const estabelecimento = AbcLocal.findOneById(id);
-    estabelecimento.publish();
+    estabelecimento.updateVisibility();
     return estabelecimento;
   }
 

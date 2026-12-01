@@ -37,7 +37,7 @@ export default class Evento extends AbcLocal {
       local_sede_id: dados.localSedeId ?? null,
     });
     const evento = AbcLocal.findOneById(id);
-    evento.publish();
+    evento.updateVisibility();
     return evento;
   }
 
@@ -149,13 +149,6 @@ export default class Evento extends AbcLocal {
       throw new ConflictError({ message: "O evento já terminou.", codigo: "TRANSICAO_INVALIDA", regra: "ST04" });
     }
     return super.inactivate();
-  }
-
-  // RN-071 / RN-072: chamado quando a sede muda de estado. Reavalia a publicação
-  // dos eventos ainda não encerrados nem cancelados.
-  updateVisibility() {
-    if (this.estado === PUBLICADO || this.estado === PENDENTE) super.publish();
-    return this.estado;
   }
 
   // Um evento não sedia outro evento (CLS01): não tem agenda própria.

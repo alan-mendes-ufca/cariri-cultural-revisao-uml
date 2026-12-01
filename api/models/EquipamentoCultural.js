@@ -31,7 +31,7 @@ export default class EquipamentoCultural extends AbcLocal {
     this.servicosDisponiveis = row.servicos_disponiveis;
   }
 
-  // UC-034 / SEQ07: validateUniqueNome → create → publish (PUBLICADO ou PENDENTE).
+  // UC-034 / SEQ07: validateUniqueNome → create → updateVisibility (PUBLICADO ou PENDENTE).
   static create(dados) {
     AbcLocal.validateRequired(dados);
     EquipamentoCultural.validateUniqueNome(dados.nome, dados.cidade);
@@ -41,7 +41,7 @@ export default class EquipamentoCultural extends AbcLocal {
       servicos_disponiveis: dados.servicosDisponiveis ?? "",
     });
     const equipamento = AbcLocal.findOneById(id);
-    equipamento.publish();
+    equipamento.updateVisibility();
     return equipamento;
   }
 
@@ -89,7 +89,7 @@ export default class EquipamentoCultural extends AbcLocal {
 
     const atualizado = AbcLocal.findOneById(id);
     // Um equipamento inativo continua inativo até ser reativado (ST03).
-    if (atualizado.estado !== "INATIVO") atualizado.publish();
+    atualizado.updateVisibility();
     return atualizado;
   }
 

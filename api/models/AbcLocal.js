@@ -185,8 +185,23 @@ export default class AbcLocal {
     return faltando;
   }
 
-  // Decisão inicial e "publicar" do ST03: PUBLICADO se os dados mínimos estão
-  // completos, PENDENTE se não. INATIVO → PUBLICADO é transição inválida.
+  // Recalcula o estado depois de cadastrar, editar ou quando algo de que o local
+  // depende muda (decisão inicial do ST03). Mesmo nome e mesmo papel em
+  // AbcLocal, Atracao e Oferta: PUBLICADO com os dados mínimos completos,
+  // PENDENTE sem eles. INATIVO e ARQUIVADO não mudam por aqui.
+  updateVisibility() {
+    if (this.estado === EnumEstadoPublicacao.INATIVO || this.estado === EnumEstadoPublicacao.ARQUIVADO) {
+      return this.estado;
+    }
+    const novoEstado =
+      this.getMissingData().length === 0 ? EnumEstadoPublicacao.PUBLICADO : EnumEstadoPublicacao.PENDENTE;
+    this.salvarEstado(novoEstado);
+    this.aoMudarEstado();
+    return this.estado;
+  }
+
+  // Evento "publicar" do ST03, disparado pelo administrador. Diferente do
+  // recálculo, recusa a transição inválida INATIVO → PUBLICADO.
   publish() {
     if (this.estado === EnumEstadoPublicacao.INATIVO) {
       throw new ConflictError({
@@ -196,11 +211,7 @@ export default class AbcLocal {
         regra: "ST03",
       });
     }
-    const novoEstado =
-      this.getMissingData().length === 0 ? EnumEstadoPublicacao.PUBLICADO : EnumEstadoPublicacao.PENDENTE;
-    this.salvarEstado(novoEstado);
-    this.aoMudarEstado();
-    return this.estado;
+    return this.updateVisibility();
   }
 
   // ST03 "desativar": oculta o local e os conteúdos vinculados (RN-071, RN-072).

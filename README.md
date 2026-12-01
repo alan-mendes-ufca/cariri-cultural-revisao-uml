@@ -1,93 +1,79 @@
-# Cariri-Cultural
+# Cariri Cultural
 
+Implementação do TP1 de Modelagem de Software (UFCA 2026.2, Equipe 2).
+A modelagem (casos de uso, CLS01, atividades, estados e sequências) está na
+[wiki do projeto](https://gitlab.com/ufca/cct/curso-engenharia-de-software/es-mds-2026-2/cariri-cultural/-/wikis/home).
 
+| Pasta | O que é |
+| --- | --- |
+| [`api/`](api) | API REST em **Next.js** (pages/api), com **SQLite**. Mesma organização do [nextlab](https://github.com/alan-mendes-ufca/nextlab.tec.br): `pages/api/v1`, `models/`, `infra/controller.js`, `infra/errors.js`, migrations e testes de integração com Jest. |
+| [`mobile/`](mobile) | App **React Native** (Expo, TypeScript) que consome a API. Roda no Android, no iOS e no navegador. |
 
-## Getting started
+## Como rodar
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Requisitos: Node.js 24 ou mais novo (usa o módulo nativo `node:sqlite`; não precisa de Docker).
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+```bash
+# 1. API (http://localhost:3000): recria o banco, aplica as migrations e o seed
+cd api
+npm install
+npm run dev
 
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+# 2. App (em outro terminal)
+cd mobile
+npm install
+npx expo start          # w = navegador, a = Android, i = iOS, ou leia o QR code no Expo Go
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/ufca/cct/es-mds-2026-2/cariri-cultural.git
-git branch -M main
-git push -uf origin main
+
+No emulador Android, a API fica em `http://10.0.2.2:3000`; num celular físico, use o IP da máquina:
+
+```bash
+EXPO_PUBLIC_API_URL=http://192.168.0.10:3000 npx expo start
 ```
 
-## Integrate with your tools
+Testes da API (sobe o Next, roda o Jest e derruba o servidor):
 
-* [Set up project integrations](https://gitlab.com/ufca/cct/es-mds-2026-2/cariri-cultural/-/settings/integrations)
+```bash
+cd api && npm test
+```
 
-## Collaborate with your team
+### Contas de teste
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Ficam em [`api/infra/seed.js`](api/infra/seed.js), com a senha na constante `SENHA_TESTE`. Há uma conta por perfil
+(plataforma, equipamento, estabelecimento), uma conta inativa (UC-038 E2) e uma sem vínculo (UC-038 E3).
+Os locais do seed são fictícios.
 
-## Test and Deploy
+## Do modelo para o código
 
-Use the built-in continuous integration in GitLab.
+| CLS01 | Implementação |
+| --- | --- |
+| `AbcLocal` (abstrata) | [`api/models/AbcLocal.js`](api/models/AbcLocal.js): lança erro se instanciada diretamente |
+| `EquipamentoCultural`, `EstabelecimentoGastronomico`, `Evento` | subclasses em `api/models/`, cada uma com `getMissingData()` e `aoMudarEstado()` próprios |
+| `AbcAdministrador` e 3 especializações | `api/models/Administrador*.js`: cada uma redefine `can(acao, recurso)` |
+| `Atracao`, `Oferta`, `Sessao`, `RegistroAuditoria`, `Categoria`, `HorarioFuncionamento`, `Imagem` | um arquivo por classe em `api/models/`, com os métodos `static` do diagrama |
+| `EnumEstadoPublicacao`, `EnumTipoAcao`, `EnumFormatoAtendimento` | [`api/models/enums.js`](api/models/enums.js) |
+| Herança `AbcLocal` / `AbcAdministrador` | uma tabela por hierarquia (`locais.tipo_local`, `administradores.tipo_admin`) em [`001`](api/infra/migrations/001_create-catalogo.sql) e [`002`](api/infra/migrations/002_create-acesso-e-auditoria.sql) |
+| Composição (`oferece`, `divulga`, `funciona em`, `exibe`) | `NOT NULL` + `ON DELETE CASCADE` |
+| `administra` 1–1 (equipamento) e 1–1..* (estabelecimento) | `locais.administrador_id` + índice único parcial para equipamentos |
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+## Rastreabilidade
 
-***
+| Cenário | Modelos | Classes e métodos | Endpoint / tela | Como demonstrar |
+| --- | --- | --- | --- | --- |
+| Pesquisar e filtrar | UC-004, UC-005, UC-069 | `Categoria.validateApproved`, `AbcLocal.validateSearchParams`, `findAllByTermo`, `findAllByCategorias` | `GET /api/v1/locais` · tela Busca | buscar "rabeca"; filtrar Museu + Teatro (A2); termo "a" (E2); categoria "Balada" (E1) |
+| Consultar perfil | UC-006, SEQ08 | `AbcLocal.findOnePublishedById`, `isOpenAt`, `HorarioFuncionamento.covers`, `getAlertaProcedencia` | `GET /api/v1/locais/:id` · tela Perfil | Memorial (horário especial hoje, A1); Casa de Cultura (alerta E2); id 3 pendente (E1) |
+| Autenticar | UC-038, SEQ03 | `AbcAdministrador.getAuthenticated`, `Sessao.create`, `Sessao.findOneValidByToken` | `POST /api/v1/sessoes` · tela Login | senha errada (E1), conta inativa (E2), sem vínculo (E3) |
+| Cadastrar equipamento | UC-034, SEQ07, ST03 | `AdministradorPlataforma.can`, `EquipamentoCultural.validateUniqueNome`, `create`, `publish`, `RegistroAuditoria.create` | `POST /api/v1/equipamentos` · Painel › Cadastrar | sem fotos fica PENDENTE (A1); nome repetido (A2) |
+| Ciclo do equipamento | ST03 | `publish`, `inactivate`, `reactivate`, `aoMudarEstado` → `Atracao.updateVisibility` | `POST /api/v1/locais/:id/estado` · Painel | desativar some da busca e oculta atrações; publicar inativo é bloqueado |
+| Cadastrar atração | UC-039, ACT02, SEQ05 | `AdministradorEquipamento.can`, `Atracao.create`, `getMissingData`, `updateVisibility` | `POST /api/v1/equipamentos/:id/atracoes` · Atrações | com e sem dados mínimos (A1); equipamento de outro admin (E1) |
+| Editar/remover atração | UC-040, UC-041 | `Atracao.update`, `Atracao.inactivateById` | `PATCH`/`DELETE /api/v1/atracoes/:id` | remover duas vezes (E2); histórico em `/api/v1/auditoria` |
+| Ciclo da oferta | UC-044/045/046, SEQ06, SEQ04, ST02 | `Oferta.create`, `update`, `inactivateById`, `expireOverdue`, `updateVisibility` | `/api/v1/estabelecimentos/:id/ofertas`, `/api/v1/ofertas/:id` · Ofertas | período inválido (E2); Cantina inativa → PENDENTE (A1); editar ARQUIVADO bloqueado |
 
-# Editing this README
+## Diferenças em relação aos modelos
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Precisam entrar nas atas e, se a equipe concordar, nos diagramas:
 
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- `AbcLocal.inactivate()` e `reactivate()` não existem no CLS01, mas são os eventos "desativar" e "reativar" do ST03.
+- `AbcLocal.getAlertaProcedencia()`, `getPendencias()` e `toPerfil()` são auxiliares de apresentação (UC-006 E2, A1 dos cadastros).
+- `Evento` não tem cadastro no recorte: os eventos entram pelo seed (limitação já registrada na call do CLS01).
+- O app envia o token no cabeçalho `Authorization: Bearer`; o nextlab usa só cookie.

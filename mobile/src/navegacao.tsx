@@ -3,15 +3,32 @@
 // Separação de modos:
 // - Visitante: Início, Explorar, Salvos, Conta (login do gestor entra por Conta → Login).
 // - Gestor autenticado: Painel, Novo (plataforma), Catálogo, Conta.
-import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
+import { api } from './api';
 import type { Administrador, Atracao, LocalResumo, Oferta, PerfilLocal } from './api';
+
+// Modo demonstração: com EXPO_PUBLIC_DEMO_SENHA definida ao iniciar o Expo, o app entra
+// sozinho e abre no Painel. A conta vem de ?demo=<email> na URL (web), o que permite uma
+// aba por perfil, ou de EXPO_PUBLIC_DEMO_EMAIL. Sem a senha, o comportamento é o normal.
+//   EXPO_PUBLIC_DEMO_SENHA=cariri-teste-2026 npx expo start --web
+//   http://localhost:8081/?demo=museu@cariri.test   (?demo=visitante: sem login)
+function lerDemoEmail(): string | undefined {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const daUrl = new URLSearchParams(window.location.search).get('demo');
+    if (daUrl === 'visitante') return undefined; // aba sem login
+    if (daUrl) return daUrl;
+  }
+  return process.env.EXPO_PUBLIC_DEMO_EMAIL;
+}
+const DEMO_EMAIL = lerDemoEmail();
+const DEMO_SENHA = process.env.EXPO_PUBLIC_DEMO_SENHA;
 
 export type FiltroTipo = 'todos' | 'cultura' | 'gastronomia';
 
 export type Rota =
   | { nome: 'inicio' }
-  | { nome: 'explorar'; termo?: string; categoria?: string; tipoFiltro?: FiltroTipo }
+  | { nome: 'explorar'; termo?: string; categoria?: string; tipoFiltro?: FiltroTipo; eventos?: boolean }
   | { nome: 'salvos' }
   | { nome: 'conta' }
   | { nome: 'perfil'; localId: number }
@@ -107,6 +124,14 @@ export function ProvedorApp({ children }: { children: ReactNode }) {
     setPilha([criarQuadro({ nome: 'painel' })]);
     setGeracao((g) => g + 1);
   }, []);
+
+  useEffect(() => {
+    if (!DEMO_EMAIL || !DEMO_SENHA) return;
+    api
+      .login(DEMO_EMAIL, DEMO_SENHA)
+      .then(({ token, administrador, aviso }) => entrar({ token, administrador, aviso }))
+      .catch((e) => console.warn('[demo] login automático falhou:', e));
+  }, [entrar]);
 
   const sair = useCallback(() => {
     setSessao(null);

@@ -15,6 +15,13 @@ const ICONES_CATEGORIA: Record<string, NomeIcone> = {
   churrascaria: 'outdoor-grill',
   'bar e restaurante': 'local-bar',
   família: 'family-restroom',
+  música: 'music-note',
+  pizzaria: 'local-pizza',
+  'frutos do mar': 'set-meal',
+  cinema: 'movie',
+  'festa religiosa': 'church',
+  'lazer e natureza': 'park',
+  igreja: 'church',
 };
 
 // Aceita uma categoria ou a lista do local (1..*): usa o primeiro ícone conhecido,

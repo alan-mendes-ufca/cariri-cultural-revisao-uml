@@ -35,6 +35,7 @@ function renderizarRota(rota: Rota) {
           termoInicial={rota.termo}
           categoriaInicial={rota.categoria}
           tipoInicial={rota.tipoFiltro}
+          eventosInicial={rota.eventos}
         />
       );
     case 'salvos':

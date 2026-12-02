@@ -33,10 +33,12 @@ export default function Explorar({
   termoInicial = '',
   categoriaInicial,
   tipoInicial = 'todos',
+  eventosInicial = false,
 }: {
   termoInicial?: string;
   categoriaInicial?: string;
   tipoInicial?: FiltroTipo;
+  eventosInicial?: boolean;
 }) {
   const { ir, sessao, trocarAba } = useApp();
   const { cores } = useTema();
@@ -48,11 +50,13 @@ export default function Explorar({
   const [resultado, setResultado] = useState<ResultadoBusca | null>(null);
   const [erro, setErro] = useState<unknown>(null);
   const [carregando, setCarregando] = useState(false);
+  const [soEventos, setSoEventos] = useState(eventosInicial);
 
   // Só a resposta da busca mais recente é aplicada (cliques rápidos nos chips).
   const ultimaBusca = useRef(0);
   const buscar = useCallback(async (t: string, cats: string[]) => {
     const id = ++ultimaBusca.current;
+    setSoEventos(false);
     setCarregando(true);
     setErro(null);
     try {
@@ -64,6 +68,29 @@ export default function Explorar({
       if (id === ultimaBusca.current) setCarregando(false);
     }
   }, []);
+
+  // UC-009: chip "Eventos" lista a agenda pública inteira, no mesmo formato dos resultados.
+  const verEventos = useCallback(async () => {
+    const id = ++ultimaBusca.current;
+    setSoEventos(true);
+    setTermo('');
+    setSelecionadas([]);
+    setCarregando(true);
+    setErro(null);
+    try {
+      const eventos = await api.agenda();
+      if (id === ultimaBusca.current)
+        setResultado({ termo: '', categorias: [], total: eventos.length, resultados: eventos, filtros_sem_resultado: [], sugestoes: [] });
+    } catch (e) {
+      if (id === ultimaBusca.current) setErro(e);
+    } finally {
+      if (id === ultimaBusca.current) setCarregando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (eventosInicial) verEventos();
+  }, [eventosInicial, verEventos]);
 
   useEffect(() => {
     api.categorias().then(setCategorias).catch(setErro);
@@ -87,6 +114,9 @@ export default function Explorar({
   }
 
   function limparFiltros() {
+    ++ultimaBusca.current;
+    setSoEventos(false);
+    setCarregando(false);
     setTermo('');
     setSelecionadas([]);
     setResultado(null);
@@ -152,6 +182,13 @@ export default function Explorar({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: espaco.base, paddingVertical: 2 }}
         >
+          <Chip
+            texto="Eventos"
+            icone="event"
+            selecionado={soEventos}
+            compacto
+            onPress={() => (soEventos ? limparFiltros() : verEventos())}
+          />
           {categorias.map((c) => (
             <Chip
               key={c.id}

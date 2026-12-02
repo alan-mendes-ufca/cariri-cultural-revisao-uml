@@ -152,6 +152,8 @@ async function request<T>(path: string, options: { method?: string; token?: stri
 export const api = {
   categorias: () => request<Categoria[]>('/api/v1/categorias'),
   destaques: () => request<LocalResumo[]>('/api/v1/destaques'),
+  // UC-009: todos os eventos publicados, por data (chip "Eventos").
+  agenda: () => request<LocalResumo[]>('/api/v1/agenda'),
   buscar: (termo: string, categorias: string[]) => {
     const params = new URLSearchParams();
     if (termo.trim()) params.set('termo', termo.trim());

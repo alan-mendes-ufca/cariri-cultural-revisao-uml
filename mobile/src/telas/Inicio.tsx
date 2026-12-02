@@ -155,6 +155,7 @@ export default function Inicio() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ gap: espaco.base, paddingVertical: 2 }}
           >
+            <Chip texto="Eventos" icone="event" onPress={() => trocarAba({ nome: 'explorar', eventos: true })} />
             {categorias.map((c) => (
               <Chip
                 key={c.id}

@@ -88,13 +88,6 @@ export default class Evento extends AbcLocal {
     return database.all("SELECT * FROM locais WHERE tipo_local = 'Evento' ORDER BY inicio").map(AbcLocal.fromRow);
   }
 
-  // UC-009: agenda pública geral (chip "Eventos"), só eventos publicados, por data.
-  static findAllAgenda() {
-    return database
-      .all("SELECT * FROM locais WHERE tipo_local = 'Evento' AND estado = ? ORDER BY inicio", [PUBLICADO])
-      .map(AbcLocal.fromRow);
-  }
-
   // UC-009: agenda pública de uma sede, só eventos publicados (A2 / RN-084).
   static findAllPublishedByLocalId(localId) {
     return database

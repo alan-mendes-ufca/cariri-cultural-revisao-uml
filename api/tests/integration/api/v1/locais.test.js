@@ -30,9 +30,7 @@ describe("GET /api/v1/locais (UC-004, UC-005, UC-069)", () => {
 
   test("UC-005: filtra por categoria aprovada", async () => {
     const { body } = await api("/api/v1/locais?categorias=Comida%20regional");
-    // A seed pode ter mais de um restaurante regional: o que importa é o filtro.
-    expect(body.resultados.map((r) => r.nome)).toContain("Restaurante Coisas do Sertão");
-    expect(body.resultados.every((r) => r.categorias.includes("Comida regional"))).toBe(true);
+    expect(body.resultados.map((r) => r.nome)).toEqual(["Restaurante Coisas do Sertão"]);
   });
 
   test("UC-005 A2: informa qual filtro não retornou resultado", async () => {
@@ -87,11 +85,7 @@ describe("GET /api/v1/locais/:id (UC-006)", () => {
 
   test("perfil de estabelecimento mostra só ofertas publicadas e vigentes", async () => {
     const { body } = await api("/api/v1/locais/6");
-    // Outros arquivos de teste também criam ofertas aqui; o que importa é o filtro.
-    const titulos = body.ofertas.map((o) => o.titulo);
-    expect(titulos).toContain("Almoço regional no self-service");
-    expect(titulos).not.toContain("Semana do baião de dois"); // PENDENTE
-    expect(titulos).not.toContain("Jantar de São João"); // ARQUIVADO
+    expect(body.ofertas.map((o) => o.titulo)).toEqual(["Almoço regional no self-service"]);
   });
 
   test("E1: local pendente não tem perfil público", async () => {

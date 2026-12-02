@@ -1,5 +1,5 @@
 @startuml
-title CLS01 · Cariri Cultural — Diagrama de classes do domínio (v2) · Autor: Alan · Revisor: Gabriel
+title CLS01 · Cariri Cultural — Diagrama de classes do domínio (v1) · Autor: Alan · Revisor: Gabriel
 skinparam classAttributeIconSize 0
 skinparam shadowing false
 skinparam packageStyle rectangle
@@ -8,7 +8,7 @@ hide circle
 skinparam dpi 150
 skinparam nodesep 40
 skinparam ranksep 50
-skinparam linetype polyline
+skinparam linetype ortho
 skinparam class {
   BackgroundColor #FFFFFF
   BorderColor #333333
@@ -41,19 +41,11 @@ package "Catálogo" #E3F2FD {
     + {static} findAllByTermo(termo: String): AbcLocal [*]
     + {static} findAllByCategorias(categorias: Categoria [*]): AbcLocal [*]
     + {static} validateSearchParams(termo: String [0..1], categorias: Categoria [*]): void
-    + {static} findAllPublished(): AbcLocal [*]
-    + {static} validateRequired(dados: Map): void
     + getMissingData(): String [*]
     + updateVisibility(): EnumEstadoPublicacao
     + publish(): EnumEstadoPublicacao
-    + inactivate(): EnumEstadoPublicacao
-    + reactivate(): EnumEstadoPublicacao
-    + isAtivo(): Boolean
     + isOpenAt(dataHora: DateTime): Boolean
-    + getAlertaProcedencia(agora: DateTime): String [0..1]
     + findAllEventosAgenda(): Evento [*]
-    + toPerfil(agora: DateTime): Map
-    # aoMudarEstado(): void
   }
 
   class EquipamentoCultural {
@@ -89,7 +81,6 @@ package "Catálogo" #E3F2FD {
     + {static} findAllByPeriodo(inicio: Date, fim: Date): Evento [*]
     + {static} findAllByLocalId(localId: Long): Evento [*]
     + {static} findAllPublishedByLocalId(localId: Long): Evento [*]
-    + {static} findAllAgenda(): Evento [*]
     + {static} expireFinished(dataReferencia: DateTime): Integer
     + isFinished(dataReferencia: DateTime): Boolean
     + getSede(): AbcLocal [0..1]
@@ -140,14 +131,10 @@ package "Conteúdo administrativo" #E8F5E9 {
     - estado: EnumEstadoPublicacao
     --
     + {static} create(equipamentoId: Long, dados: Map): Atracao
-    + {static} findOneById(id: Long): Atracao [0..1]
-    + {static} findAllByEquipamentoId(equipamentoId: Long, somentePublicadas: Boolean): Atracao [*]
+    + {static} findOneById(id: Long): Atracao
     + {static} update(id: Long, dados: Map): Atracao
     + {static} inactivateById(id: Long): Atracao
-    + {static} validateRequired(dados: Map): void
     + getMissingData(): String [*]
-    + getPendencias(): String [*]
-    + getEquipamento(): EquipamentoCultural
     + updateVisibility(): EnumEstadoPublicacao
   }
 
@@ -161,17 +148,12 @@ package "Conteúdo administrativo" #E8F5E9 {
     - estado: EnumEstadoPublicacao
     --
     + {static} create(estabelecimentoId: Long, dados: Map): Oferta
-    + {static} findOneById(id: Long): Oferta [0..1]
-    + {static} findAllByEstabelecimentoId(estabelecimentoId: Long): Oferta [*]
+    + {static} findOneById(id: Long): Oferta
     + {static} update(id: Long, dados: Map): Oferta
     + {static} inactivateById(id: Long): Oferta
     + {static} expireOverdue(dataReferencia: Date): Integer
-    + {static} validateRequired(dados: Map): void
     + isValidAt(data: Date): Boolean
-    + assertEditavel(): void
     + getMissingData(): String [*]
-    + getPendencias(): String [*]
-    + getEstabelecimento(): EstabelecimentoGastronomico
     + updateVisibility(): EnumEstadoPublicacao
   }
 }
@@ -190,8 +172,6 @@ package "Acesso e auditoria" #FFF3E0 {
     - {static} hashPassword(senha: String): String
     - {static} comparePassword(senhaInformada: String, senhaHash: String): Boolean
     + {abstract} can(acao: String, recurso: Object [0..1]): Boolean
-    + assertCan(acao: String, recurso: Object [0..1]): void
-    + possuiVinculo(): Boolean
   }
 
   class AdministradorPlataforma {
@@ -200,13 +180,11 @@ package "Acesso e auditoria" #FFF3E0 {
 
   class AdministradorEquipamento {
     + can(acao: String, recurso: Object [0..1]): Boolean
-    + possuiVinculo(): Boolean
     + findAllEquipamentos(): EquipamentoCultural [*]
   }
 
   class AdministradorEstabelecimento {
     + can(acao: String, recurso: Object [0..1]): Boolean
-    + possuiVinculo(): Boolean
     + findAllEstabelecimentos(): EstabelecimentoGastronomico [*]
   }
 
@@ -261,20 +239,15 @@ AbcLocal <|-- EquipamentoCultural
 AbcLocal <|-- EstabelecimentoGastronomico
 AbcLocal <|-- Evento
 
-AbcLocal "0..*" -right-> "1..*" Categoria : classificado em
+AbcLocal "0..*" --> "1..*" Categoria : classificado em
 AbcLocal "1" *-- "0..*" HorarioFuncionamento : funciona em
-AbcLocal "local 0..1" *-- "imagens 0..*" Imagem : exibe
-Atracao "atracao 0..1" *-- "imagens 0..*" Imagem : exibe
-note bottom of Imagem
-  {xor}
-  context Imagem inv:
-    local->notEmpty() xor atracao->notEmpty()
-end note
-AbcLocal "sede 0..1" o-- "eventos 0..*" Evento : sedia
+AbcLocal "0..1" *-- "0..*" Imagem : exibe
+Atracao "0..1" *-- "0..*" Imagem : exibe
+note "{xor}\nCada Imagem pertence a exatamente um todo:\num AbcLocal ou uma Atracao, nunca aos dois\ne nunca a nenhum." as NotaXorImagem
+NotaXorImagem .. Imagem
+AbcLocal "0..1" o-- "0..*" Evento : sedia
 note on link
-  {context Evento inv:
-   sede->notEmpty() implies
-   not sede.oclIsKindOf(Evento)}
+  {a sede não é um Evento}
 end note
 Atracao "0..1" -- "0..*" Evento : programação
 

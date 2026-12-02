@@ -1,4 +1,4 @@
-# CLS01 · Diagrama de classes do TP1 (v2)
+# CLS01 · Diagrama de classes do TP1 (v1)
 
 **ID:** CLS01 · **Autor:** Alan · **Revisor:** Gabriel
 
@@ -32,7 +32,7 @@ O arquivo `.puml` é a fonte oficial. Ao alterar o diagrama, edite o `.puml`, co
 
 ```plantuml
 @startuml
-title CLS01 · Cariri Cultural — Diagrama de classes do domínio (v2) · Autor: Alan · Revisor: Gabriel
+title CLS01 · Cariri Cultural — Diagrama de classes do domínio (v1) · Autor: Alan · Revisor: Gabriel
 skinparam classAttributeIconSize 0
 skinparam shadowing false
 skinparam packageStyle rectangle
@@ -41,7 +41,7 @@ hide circle
 skinparam dpi 150
 skinparam nodesep 40
 skinparam ranksep 50
-skinparam linetype polyline
+skinparam linetype ortho
 skinparam class {
   BackgroundColor #FFFFFF
   BorderColor #333333
@@ -74,19 +74,11 @@ package "Catálogo" #E3F2FD {
     + {static} findAllByTermo(termo: String): AbcLocal [*]
     + {static} findAllByCategorias(categorias: Categoria [*]): AbcLocal [*]
     + {static} validateSearchParams(termo: String [0..1], categorias: Categoria [*]): void
-    + {static} findAllPublished(): AbcLocal [*]
-    + {static} validateRequired(dados: Map): void
     + getMissingData(): String [*]
     + updateVisibility(): EnumEstadoPublicacao
     + publish(): EnumEstadoPublicacao
-    + inactivate(): EnumEstadoPublicacao
-    + reactivate(): EnumEstadoPublicacao
-    + isAtivo(): Boolean
     + isOpenAt(dataHora: DateTime): Boolean
-    + getAlertaProcedencia(agora: DateTime): String [0..1]
     + findAllEventosAgenda(): Evento [*]
-    + toPerfil(agora: DateTime): Map
-    # aoMudarEstado(): void
   }
 
   class EquipamentoCultural {
@@ -122,7 +114,6 @@ package "Catálogo" #E3F2FD {
     + {static} findAllByPeriodo(inicio: Date, fim: Date): Evento [*]
     + {static} findAllByLocalId(localId: Long): Evento [*]
     + {static} findAllPublishedByLocalId(localId: Long): Evento [*]
-    + {static} findAllAgenda(): Evento [*]
     + {static} expireFinished(dataReferencia: DateTime): Integer
     + isFinished(dataReferencia: DateTime): Boolean
     + getSede(): AbcLocal [0..1]
@@ -173,14 +164,10 @@ package "Conteúdo administrativo" #E8F5E9 {
     - estado: EnumEstadoPublicacao
     --
     + {static} create(equipamentoId: Long, dados: Map): Atracao
-    + {static} findOneById(id: Long): Atracao [0..1]
-    + {static} findAllByEquipamentoId(equipamentoId: Long, somentePublicadas: Boolean): Atracao [*]
+    + {static} findOneById(id: Long): Atracao
     + {static} update(id: Long, dados: Map): Atracao
     + {static} inactivateById(id: Long): Atracao
-    + {static} validateRequired(dados: Map): void
     + getMissingData(): String [*]
-    + getPendencias(): String [*]
-    + getEquipamento(): EquipamentoCultural
     + updateVisibility(): EnumEstadoPublicacao
   }
 
@@ -194,17 +181,12 @@ package "Conteúdo administrativo" #E8F5E9 {
     - estado: EnumEstadoPublicacao
     --
     + {static} create(estabelecimentoId: Long, dados: Map): Oferta
-    + {static} findOneById(id: Long): Oferta [0..1]
-    + {static} findAllByEstabelecimentoId(estabelecimentoId: Long): Oferta [*]
+    + {static} findOneById(id: Long): Oferta
     + {static} update(id: Long, dados: Map): Oferta
     + {static} inactivateById(id: Long): Oferta
     + {static} expireOverdue(dataReferencia: Date): Integer
-    + {static} validateRequired(dados: Map): void
     + isValidAt(data: Date): Boolean
-    + assertEditavel(): void
     + getMissingData(): String [*]
-    + getPendencias(): String [*]
-    + getEstabelecimento(): EstabelecimentoGastronomico
     + updateVisibility(): EnumEstadoPublicacao
   }
 }
@@ -223,8 +205,6 @@ package "Acesso e auditoria" #FFF3E0 {
     - {static} hashPassword(senha: String): String
     - {static} comparePassword(senhaInformada: String, senhaHash: String): Boolean
     + {abstract} can(acao: String, recurso: Object [0..1]): Boolean
-    + assertCan(acao: String, recurso: Object [0..1]): void
-    + possuiVinculo(): Boolean
   }
 
   class AdministradorPlataforma {
@@ -233,13 +213,11 @@ package "Acesso e auditoria" #FFF3E0 {
 
   class AdministradorEquipamento {
     + can(acao: String, recurso: Object [0..1]): Boolean
-    + possuiVinculo(): Boolean
     + findAllEquipamentos(): EquipamentoCultural [*]
   }
 
   class AdministradorEstabelecimento {
     + can(acao: String, recurso: Object [0..1]): Boolean
-    + possuiVinculo(): Boolean
     + findAllEstabelecimentos(): EstabelecimentoGastronomico [*]
   }
 
@@ -294,20 +272,15 @@ AbcLocal <|-- EquipamentoCultural
 AbcLocal <|-- EstabelecimentoGastronomico
 AbcLocal <|-- Evento
 
-AbcLocal "0..*" -right-> "1..*" Categoria : classificado em
+AbcLocal "0..*" --> "1..*" Categoria : classificado em
 AbcLocal "1" *-- "0..*" HorarioFuncionamento : funciona em
-AbcLocal "local 0..1" *-- "imagens 0..*" Imagem : exibe
-Atracao "atracao 0..1" *-- "imagens 0..*" Imagem : exibe
-note bottom of Imagem
-  {xor}
-  context Imagem inv:
-    local->notEmpty() xor atracao->notEmpty()
-end note
-AbcLocal "sede 0..1" o-- "eventos 0..*" Evento : sedia
+AbcLocal "0..1" *-- "0..*" Imagem : exibe
+Atracao "0..1" *-- "0..*" Imagem : exibe
+note "{xor}\nCada Imagem pertence a exatamente um todo:\num AbcLocal ou uma Atracao, nunca aos dois\ne nunca a nenhum." as NotaXorImagem
+NotaXorImagem .. Imagem
+AbcLocal "0..1" o-- "0..*" Evento : sedia
 note on link
-  {context Evento inv:
-   sede->notEmpty() implies
-   not sede.oclIsKindOf(Evento)}
+  {a sede não é um Evento}
 end note
 Atracao "0..1" -- "0..*" Evento : programação
 
@@ -329,13 +302,13 @@ AbcAdministrador "1" -- "0..*" RegistroAuditoria : responsável por >
 ## Decisões de modelagem propostas
 
 - **Local abstrato:** `EquipamentoCultural`, `EstabelecimentoGastronomico` e `Evento` compartilham os dados que a busca, os filtros e o perfil do local usam (UC-004, UC-005, UC-006). Por isso esses dados ficam em `AbcLocal`, e cada subclasse guarda só os dados do seu tipo (RN-011, RN-012, RN-068). Como `AbcLocal` não é instanciável, todo local cadastrado precisa ser de uma das três especializações.
-- **Evento como especialização de local:** uma festa, um encontro ou outra programação pontual não se enquadra em equipamento cultural nem em estabelecimento gastronômico. `Evento` herda nome, descrição, endereço, estado, horários e imagens de `AbcLocal` e guarda só `inicio`, `fim` e `programacaoMusical`. Um evento pode ser sediado por outro local (associação `sedia`, opcional) ou acontecer por conta própria, como numa praça. Como `Evento` também é um `AbcLocal`, a associação sozinha permitiria um evento sediar outro; a restrição OCL `{context Evento inv: sede->notEmpty() implies not sede.oclIsKindOf(Evento)}` (antes, a nota `{a sede não é um Evento}`) fecha essa possibilidade, e o código a garante em `Evento.validateSede` (E3 de UC-090) e, no banco, em dois gatilhos sobre a tabela `locais`, que recusam inclusive gravações feitas fora da API. O ciclo de vida do evento está no ST04: nasce `PUBLICADO` ou `PENDENTE` (dados mínimos, sede publicada), é cancelado (`INATIVO`) ou arquivado ao fim do período (`ARQUIVADO`, RN-084). A agenda de cada local (UC-009) vem de `findAllEventosAgenda`, que lista só os eventos publicados que ele sedia.
+- **Evento como especialização de local:** uma festa, um encontro ou outra programação pontual não se enquadra em equipamento cultural nem em estabelecimento gastronômico. `Evento` herda nome, descrição, endereço, estado, horários e imagens de `AbcLocal` e guarda só `inicio`, `fim` e `programacaoMusical`. Um evento pode ser sediado por outro local (associação `sedia`, opcional) ou acontecer por conta própria, como numa praça. Como `Evento` também é um `AbcLocal`, a associação sozinha permitiria um evento sediar outro; a nota `{a sede não é um Evento}` fecha essa possibilidade, e o código a garante em `Evento.validateSede` (E3 de UC-090) e, no banco, em dois gatilhos sobre a tabela `locais`, que recusam inclusive gravações feitas fora da API. O ciclo de vida do evento está no ST04: nasce `PUBLICADO` ou `PENDENTE` (dados mínimos, sede publicada), é cancelado (`INATIVO`) ou arquivado ao fim do período (`ARQUIVADO`, RN-084). A agenda de cada local (UC-009) vem de `findAllEventosAgenda`, que lista só os eventos publicados que ele sedia.
 - **Composição para conteúdos administrativos:** uma `Atracao` só existe vinculada a um equipamento, e uma `Oferta` só existe vinculada a um estabelecimento (RN-071). `Imagem` é parte de duas composições (`AbcLocal` e `Atracao`), ligadas pela restrição `{xor}`: cada imagem pertence a exatamente um dos dois todos. Sem ela, as duas multiplicidades `0..1` admitiriam uma imagem com dois donos (ciclo de vida e contagem da RN-014 ambíguos) ou sem nenhum. No banco, a mesma regra é o `CHECK` da tabela `imagens`. A remoção é lógica: o `estado` passa a `INATIVO` e o histórico fica em `RegistroAuditoria` (RN-074, RN-075).
 - **Estado de publicação:** `AbcLocal`, `Atracao` e `Oferta` usam a mesma enumeração `EnumEstadoPublicacao`; `Evento` a herda de `AbcLocal`. Cadastros com dados mínimos pendentes ficam `PENDENTE` (A1 de UC-034, UC-039, UC-043 e UC-044). Ofertas vencidas ficam `ARQUIVADO` (RN-073, ST02). A RN-073 admite arquivar ou inativar; a equipe reservou `INATIVO` para a remoção feita pelo administrador (UC-046), para que o estado diga se a oferta saiu por vencimento ou por decisão de alguém.
 - **Perfis administrativos:** `AbcAdministrador` tem três especializações, uma por ator do diagrama de casos de uso. O vínculo com o local (RN-066, RN-067) é a associação `administra`, com a mesma multiplicidade para os dois perfis: cada local tem no máximo um administrador (`0..1`), e cada administrador administra zero ou mais locais do seu tipo (`0..*`). O lado do administrador é `0..1` porque o local é cadastrado pelo administrador da plataforma (UC-034, UC-043) e nasce sem vínculo; o lado do local é `0..*` porque a conta pode existir antes de ser vinculada. Sem vínculo, a conta entra só com as permissões que não dependem de vínculo e é informada da limitação (A1 de UC-038); as ações de gestão continuam bloqueadas (RN-067). **Limitação assumida:** nenhum dos 14 casos de uso do recorte cria esse vínculo; no protótipo ele vem dos dados iniciais (seed). O administrador da plataforma gerencia qualquer local e por isso não tem essa associação.
 - **Auditoria:** `RegistroAuditoria` guarda responsável, data e hora, tipo de ação e recurso afetado (RN-076). `conteudoAnterior` guarda o histórico exigido pela RN-075.
 - **Horários:** `HorarioFuncionamento` separa horário regular e excepcional (feriados), para atender à RN-021 e ao A1 de UC-006.
-- **Proveniência:** `fonteDados` e `dataUltimaVerificacao` ficam em `AbcLocal` e atendem à RN-081. O UC-071 aparece no diagrama de casos de uso como `«include»` do UC-006 e do UC-009 e é realizado por `getAlertaProcedencia()`, sem classe própria.
+- **Proveniência:** `fonteDados` e `dataUltimaVerificacao` ficam em `AbcLocal` e atendem à RN-081 sem trazer o UC-071 de volta como caso de uso.
 - **Taxonomia controlada:** `Categoria` é classe, e não texto livre, porque os filtros só aceitam valores aprovados (RN-004 e E1 de UC-005). O público a que o local se adequa (família, crianças etc.) é tratado como categoria, e não como classe própria. Por isso a associação `classificado em` é `1..*` do lado de `Categoria`: um museu infantil é classificado ao mesmo tempo como "Museu" e "Família", e o filtro do UC-005 (`findAllByCategorias`) recebe várias categorias.
 
 ## Métodos
@@ -356,25 +329,19 @@ Os métodos seguem o padrão de declaração usado no projeto de referência do 
 
 Métodos sublinhados (`{static}`) agem sobre a classe, como cadastro e consultas. Os demais agem sobre um objeto já carregado, como `isOpenAt`, `getMissingData` e `updateVisibility`.
 
-### Operações usadas pelos diagramas de sequência (v2)
+### Candidatos para os diagramas de sequência
 
-| Diagrama | Caso de uso / CRUD | Operações do CLS01 |
-|----------|--------------------|--------------------|
-| SEQ01 | UC-004 Pesquisar | `Categoria.validateApproved`, `AbcLocal.validateSearchParams`, `AbcLocal.findAllByTermo`, `Categoria.findAllApproved` |
-| SEQ02 | UC-005 Filtrar | `Categoria.validateApproved`, `AbcLocal.validateSearchParams`, `AbcLocal.findAllPublished`, `AbcLocal.findAllByCategorias` |
-| SEQ03 | UC-038 Autenticar | `AbcAdministrador.getAuthenticated`, `findOneByEmail`, `comparePassword`, `Sessao.create`, `possuiVinculo` |
-| SEQ03-B | Fragmento: verificar sessão | `Sessao.findOneValidByToken`, `AbcAdministrador.findOneById` |
-| SEQ07 · SEQ08 · SEQ14 · SEQ15 | Equipamento C · R · U · D | `EquipamentoCultural.create/update/validateUniqueNome`, `AbcLocal.validateRequired/findOnePublishedById/findOneById/toPerfil/isOpenAt/getAlertaProcedencia/updateVisibility/inactivate/aoMudarEstado`, `HorarioFuncionamento.covers` |
-| SEQ05 · SEQ09 · SEQ10 · SEQ11 | Atração C · R · U · D | `Atracao.create/findAllByEquipamentoId/findOneById/update/inactivateById/validateRequired/updateVisibility/getMissingData/getPendencias`, `EquipamentoCultural.findAllAtracoes`, `AbcLocal.isAtivo` |
-| SEQ06 · SEQ12 · SEQ04 · SEQ13 | Oferta C · R · U · D | `Oferta.create/findAllByEstabelecimentoId/findOneById/update/inactivateById/expireOverdue/validateRequired/assertEditavel/updateVisibility/getPendencias` |
-| todos os administrativos | autorização e auditoria | `AbcAdministrador.assertCan` → `can`, `RegistroAuditoria.create` |
-
-### Revisão de 02/12 (v2)
-
-- Entraram no diagrama as operações que o código e as sequências já usavam e que estavam só na lista de diferenças do README: `AbcLocal.inactivate()`, `reactivate()`, `isAtivo()`, `getAlertaProcedencia()`, `toPerfil()`, `findAllPublished()`, `validateRequired()` e `#aoMudarEstado()` (protegida); `Atracao/Oferta.findAllBy…Id`, `validateRequired`, `getPendencias`, `getEquipamento/getEstabelecimento`; `Oferta.assertEditavel`; `AbcAdministrador.assertCan` e `possuiVinculo`; `Evento.findAllAgenda`.
-- As duas notas soltas viraram restrições OCL presas ao elemento restringido: a invariante `{xor}` de `Imagem` (`local->notEmpty() xor atracao->notEmpty()`) e a invariante da sede do `Evento`. Para isso as pontas das associações ganharam nomes de papel (`local`, `atracao`, `imagens`, `sede`, `eventos`).
-- `findOneById` de `Atracao` e `Oferta` passou a devolver `[0..1]`, porque o fluxo E2 trata o retorno nulo.
-- Layout com `linetype polyline` para os rótulos da associação `sedia` não se sobreporem aos de `classificado em`. Vistas por pacote para os slides: `docs/03-classes/cls01-vista-catalogo.puml` e `cls01-vista-acesso.puml`.
+| Diagrama | Caso de uso | Métodos envolvidos |
+|----------|-------------|--------------------|
+| SEQ01 | UC-004 Pesquisar | `AbcLocal.validateSearchParams`, `AbcLocal.findAllByTermo` |
+| SEQ02 | UC-005 Filtrar | `Categoria.validateApproved`, `AbcLocal.findAllByCategorias` |
+| SEQ03 | UC-038 Autenticar | `AbcAdministrador.getAuthenticated`, `Sessao.create`, `Sessao.findOneValidByToken` |
+| SEQ04 | UC-045 Editar oferta | `Sessao.findOneValidByToken`, `AbcAdministrador.can`, `Oferta.findOneById`, `Oferta.update`, `Oferta.updateVisibility`, `RegistroAuditoria.create` |
+| SEQ05 | UC-039 Cadastrar atração | `AbcAdministrador.can`, `Atracao.create`, `Atracao.getMissingData`, `Atracao.updateVisibility`, `RegistroAuditoria.create` |
+| SEQ06 | UC-044 Cadastrar oferta | `AbcAdministrador.can`, `Oferta.create`, `Oferta.getMissingData`, `Oferta.updateVisibility`, `RegistroAuditoria.create` |
+| SEQ07 | UC-034 Cadastrar equipamento | `AbcAdministrador.can`, `EquipamentoCultural.validateUniqueNome`, `EquipamentoCultural.create`, `AbcLocal.updateVisibility`, `RegistroAuditoria.create` |
+| SEQ08 | UC-006 Consultar perfil | `AbcLocal.findOnePublishedById`, `AbcLocal.isOpenAt`, `HorarioFuncionamento.covers` |
+| — | UC-090 Cadastrar evento | `AbcAdministrador.can`, `Evento.validatePeriodo`, `Evento.validateSede`, `Evento.create`, `AbcLocal.updateVisibility`, `RegistroAuditoria.create` |
 
 ## Pontos decididos na call
 

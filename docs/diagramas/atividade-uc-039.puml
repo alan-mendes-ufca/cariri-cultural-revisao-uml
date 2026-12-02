@@ -22,10 +22,10 @@ o administrador (RN-023);
 :Verificar se o administrador gerencia
 o equipamento cultural (RN-066);
 
-if (Administra o equipamento?) then ([não])
+if (Administra o equipamento?) then (não)
   :E1 — Negar o cadastro (RN-066); <<#FEE2E2>>
   stop
-else ([sim])
+else (sim)
 endif
 
 :Solicitar os dados da atração;
@@ -37,28 +37,28 @@ repeat
   acessibilidade, adequação infantil,
   segurança do entorno e contato (RN-012);
 
-  if (Confirmar o cadastro?) then ([não])
+  if (Confirmar o cadastro?) then (não)
     :A2 — Cancelar antes de confirmar
     (o sistema encerra o fluxo
     sem salvar a atração); <<#DBEAFE>>
     stop
-  else ([sim])
+  else (sim)
   endif
 
   |Sistema Cariri Cultural|
   :Validar os dados informados;
   backward:E2 — Indicar os campos a corrigir
   sem salvar a atração;
-repeat while (Dados válidos?) is ([não]) not ([sim])
+repeat while (Dados válidos?) is (não) not (sim)
 
 :Validar os dados mínimos (RN-068);
 :Verificar se o equipamento vinculado
 está ativo (RN-071);
 
 if (Dados mínimos completos
-e equipamento ativo?) then ([sim])
+e equipamento ativo?) then (sim)
   :Salvar a atração com estado PUBLICADO;
-else ([não])
+else (não)
   :A1 — Salvar a atração com estado PENDENTE,
   fora da exibição pública (RN-068, RN-072); <<#DBEAFE>>
   :Informar o que falta para publicar; <<#DBEAFE>>

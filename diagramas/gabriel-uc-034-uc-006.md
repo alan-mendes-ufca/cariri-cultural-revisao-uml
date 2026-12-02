@@ -1,7 +1,5 @@
 # Diagramas — UC-034, UC-006 e Equipamento Cultural
 
-> **Página histórica** (entrega inicial dos diagramas). A versão atual de cada diagrama, revisada em 02/12, está nos índices de [atividades](indice-diagramas), [estados](indice-estados) e [sequência](indice-sequencia); os achados estão na [revisão UML](revisao-uml).
-
 Diagramas preparados por **Gabriel** para validação da equipe e revisão de **Cícero**.
 
 > **Status:** rascunhos publicados na wiki. A call da equipe ainda precisa confirmar ou editar as decisões abaixo. Depois da call, registrar data, participantes e justificativas nas issues correspondentes.
@@ -20,7 +18,7 @@ O diagrama cobre o fluxo principal, A1 (dados pendentes), A2 (cadastro duplicado
 
 ![ST03 — Estados do Equipamento Cultural](../docs/diagramas/estados-equipamento-cultural.png)
 
-- [**Código PlantUML na wiki**](diagramas/codigo/estados-equipamento-cultural)
+- [**Código PlantUML na wiki**](diagramas/codigo/estado-equipamento-cultural)
 - [**Arquivo PlantUML editável**](../docs/diagramas/estados-equipamento-cultural.puml)
 - Issue relacionada: #18
 

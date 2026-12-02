@@ -1,50 +1,37 @@
 @startuml
-title ST03 · Máquina de estados do Equipamento Cultural (v2)
-caption Autor: Gabriel | Revisor: Cícero | Estados de EnumEstadoPublicacao (CLS01) · eventos = operações de AbcLocal/EquipamentoCultural
+title ST03 — Máquina de estados do Equipamento Cultural
+caption Autor: Gabriel | Revisor: Cícero
+
 skinparam shadowing false
-skinparam defaultFontName Arial
-skinparam defaultFontSize 13
-skinparam titleFontSize 18
-skinparam ArrowColor #334155
 skinparam state {
   BackgroundColor #F8FAFC
   BorderColor #334155
   StartColor #0F172A
   EndColor #0F172A
-  AttributeFontSize 12
 }
-skinparam note {
-  BackgroundColor #FFFBEB
-  BorderColor #B45309
-}
-hide empty description
 
-state c <<choice>>
+state "Decisão inicial" as cadastro <<choice>>
 state PENDENTE
-PENDENTE : entry / ocultar do público e informar pendências
 state PUBLICADO
-PUBLICADO : entry / exibir na busca, no filtro e no perfil
 state INATIVO
-INATIVO : entry / aoMudarEstado() (RN-071, RN-072)
-INATIVO : publish() / recusar (ConflictError)
-INATIVO : inactivate() / recusar (ConflictError)
 
-[*] --> c : / create(dados) (UC-034)
-c --> PUBLICADO : [dados mínimos completos]\n(RN-068, RN-076)
-c --> PENDENTE : [else] (A1 · RN-068)
+[*] --> cadastro : cadastrar(dados)
+cadastro --> PUBLICADO : [dados mínimos completos] /\nregistrar criação e publicar (RN-068, RN-076)
+cadastro --> PENDENTE : [dados mínimos incompletos] /\nregistrar e informar pendências (RN-068)
 
-PENDENTE --> PUBLICADO : update(id, dados) [dados mínimos completos]
-PENDENTE --> PUBLICADO : publish() [dados mínimos completos]
-PUBLICADO --> PENDENTE : update(id, dados)\n[deixa de atender RN-068] (A1 do UC-035)
+PENDENTE --> PUBLICADO : publicar\n[dados mínimos completos] / registrar auditoria
+PENDENTE --> PENDENTE : editar\n[dados ainda incompletos] / atualizar pendências
+PUBLICADO --> PENDENTE : editar\n[cadastro deixa de atender RN-068] / ocultar
+PUBLICADO --> INATIVO : desativar / ocultar equipamento\ne conteúdos vinculados (RN-071, RN-072)
+INATIVO --> PENDENTE : reativar / exigir nova\nverificação dos dados mínimos
 
-PUBLICADO --> INATIVO : inactivate() (UC-035 A2)
-PENDENTE --> INATIVO : inactivate() (UC-035 A2)
-INATIVO --> PENDENTE : reactivate()\n/ exigir nova verificação dos dados mínimos
+INATIVO -[#B91C1C,dashed]-> PUBLICADO : publicar [sem reativar] / BLOQUEAR\n<<transição inválida>>
 
 note right of INATIVO
-  Ao entrar em INATIVO, aoMudarEstado() chama
-  updateVisibility() nas atrações (ST01) e nos
-  eventos sediados (ST04): nada vinculado a um
-  equipamento inativo fica visível ao público.
+  Enquanto o equipamento estiver inativo,
+  atrações e outros conteúdos vinculados
+  não podem ficar visíveis ao público
+  (RN-071 e RN-072).
 end note
+
 @enduml

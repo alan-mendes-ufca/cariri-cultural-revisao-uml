@@ -1,11 +1,6 @@
-# Código PlantUML · ACT06 UC-046 Remover oferta
-
-Fonte: [`docs/diagramas/atividade-uc-046.puml`](../../docs/diagramas/atividade-uc-046.puml)
-
-```text
+~~~text
 @startuml
-title ACT06 · UC-046 Remover oferta
-caption Autor: Neto | Revisor: pendente
+title ACT — Remover oferta (UC-046)
 
 skinparam shadowing false
 skinparam activity {
@@ -24,8 +19,8 @@ start
 |Sistema Cariri Cultural|
 :Incluir UC-038 para confirmar a sessão\nadministrativa (RN-023);
 
-if (Sessão administrativa autorizada?) then ([sim])
-else ([não])
+if (Sessão administrativa autorizada?) then (sim)
+else (não)
   :Encerrar sem alterar ofertas;
   stop
 endif
@@ -38,24 +33,24 @@ endif
 |Sistema Cariri Cultural|
 :Localizar a oferta e verificar seu estado;
 
-if (Oferta existe e está ativa?) then ([sim])
-else ([não])
+if (Oferta existe e está ativa?) then (sim)
+else (não)
   :Informar que a operação não pode\nser concluída (E2);
   stop
 endif
 
 :Verificar o vínculo com o estabelecimento\nadministrado (RN-066);
 
-if (Oferta pertence ao escopo?) then ([sim])
+if (Oferta pertence ao escopo?) then (sim)
   :Solicitar a confirmação da remoção;
-else ([não])
+else (não)
   :Negar a remoção (E1);
   stop
 endif
 
 |Administrador do estabelecimento|
-if (Confirmar a remoção?) then ([sim])
-else ([não])
+if (Confirmar a remoção?) then (sim)
+else (não)
   |Sistema Cariri Cultural|
   :Manter a oferta sem alterações (A1);
   stop
@@ -65,9 +60,9 @@ endif
 :Marcar a oferta como INATIVA e retirá-la\nda exibição pública;
 :Preservar o conteúdo anterior e registrar\na operação de auditoria (RN-075, RN-076);
 
-if (Inativação e auditoria registradas?) then ([sim])
+if (Inativação e auditoria registradas?) then (sim)
   :Apresentar a confirmação da remoção;
-else ([não])
+else (não)
   :Restaurar o estado anterior, informar a falha\ne permitir nova tentativa (E3);
   stop
 endif
@@ -81,4 +76,4 @@ legend bottom
   A expiração automática da RN-073 não inicia este caso de uso.
 endlegend
 @enduml
-```
+~~~
